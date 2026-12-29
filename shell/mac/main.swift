@@ -164,7 +164,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive _: UNNotificationResponse) async { front() }
 
     // ---- page ----
-    func webView(_: WKWebView, didFinish _: WKNavigation!) { if !win.isVisible { front(); win.makeFirstResponder(web); lights(); test() } }
+    func webView(_: WKWebView, didFinish _: WKNavigation!) { if !win.isVisible { win.makeFirstResponder(web); front(); lights(); test() } }
     func webViewWebContentProcessDidTerminate(_: WKWebView) { web.reload() }
     func webView(_: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy {
         let u = a.request.url!; if u.absoluteString.hasPrefix("planner://lily/") { return .allow }
