@@ -14,8 +14,7 @@ jobs:
       - run: |
           node build.js && mkdir -p apps && mv "out/mac/Lily Planner.app" apps/new.app
           mv planner planner-new && git checkout -q 1d5103c -- planner shell/mac/main.swift && node build.js && mv "out/mac/Lily Planner.app" apps/old.app
-      - run: SECS=8 ROUNDS=1 bash shell/mac/idle.sh "neither nobear tmp-probe/p-stand tmp-probe/p-still tmp-probe/p-head tmp-probe/p-open tmp-probe/p-walk tmp-probe/p-slide tmp-probe/p-slidestart tmp-probe/p-nofilter tmp-probe/p-shade" apps/new.app
-      - run: ROUNDS=1 SAMPLE=1 bash shell/mac/idle.sh "nolights" apps/new.app
+      - run: bash tmp-probe/trace.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: idle, path: out/idle }
