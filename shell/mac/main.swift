@@ -117,7 +117,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     func applicationSupportsSecureRestorableState(_: NSApplication) -> Bool { true }
     func applicationDidResignActive(_: Notification) { Task { await backUp() } }
     /// While macOS waits for the answer below, nothing else runs on the main queue if the question came from there. So ask from the run loop.
-    func leave() { NSApp.perform(#selector(NSApplication.terminate), with: nil, afterDelay: 0) }
+    func leave() { if let sheet = win.attachedSheet { win.endSheet(sheet) }; NSApp.perform(#selector(NSApplication.terminate), with: nil, afterDelay: 0) }
     /// WebKit writes changes to disk up to half a second late, so go out of sight at once but wait for that before leaving.
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         remember(); win.orderOut(nil)
@@ -205,6 +205,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     /// For test.sh: runs a script in the page and writes down its answer. Needs LILY_DATA, so it can never touch real plans.
     func test() {
         guard let home = env["LILY_DATA"], let js = env["LILY_TEST"].flatMap({ try? String(contentsOfFile: $0, encoding: .utf8) }) else { return }
+        files.createFile(atPath: home + "/ready", contents: nil)
         Task {
             var out: Any; do { out = try await web.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page) ?? "" } catch { out = "\(error)" }
             if let png = try? await web.takeSnapshot(configuration: nil).tiffRepresentation { try? NSBitmapImageRep(data: png)?.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: home + "/test.png")) }

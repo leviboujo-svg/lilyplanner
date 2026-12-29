@@ -10,9 +10,10 @@ ok() { echo "ok    $1"; }; no() { echo "FAIL  $1"; bad=1; }; check() { local n=$
 # Checksums and dates of every file, to prove nothing changed.
 sum() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256; find . -exec stat -f '%N %m %p' {} + | sort) | shasum -a 256; }
 gone() { for _ in $(seq 40); do pgrep -x "Lily Planner" >/dev/null || return 0; sleep .25; done; return 1; }
-quit() { pkill -x "Lily Planner"; gone || { no "had to be forced to quit"; pkill -9 -x "Lily Planner"; }; sleep .5; }
+quit() { pgrep -x "Lily Planner" >/dev/null || return 0; pkill -x "Lily Planner"; gone || { no "had to be forced to quit"; pkill -9 -x "Lily Planner"; }; sleep .5; }
 # run <name> <script>: opens the app on the test folder, runs the script in the page and keeps the answer in $R
-start() { python3 -c "import time;print('      starts at %.0f' % (time.time()*1000))"; printf '%s' "$2" > "$T/$1.js"; rm -f "$D/test.json"; LILY_DATA="$D" LILY_TEST="$T/$1.js" "$BIN" >"$OUT/$1.log" 2>&1 & }
+start() { printf '%s' "$2" > "$T/$1.js"; rm -f "$D/test.json" "$D/ready"; LILY_DATA="$D" LILY_TEST="$T/$1.js" "$BIN" >"$OUT/$1.log" 2>&1 & }
+ready() { for _ in $(seq 120); do [ -e "$D/ready" ] && break; sleep .25; done; sleep "$1"; }
 finish() { for _ in $(seq 160); do [ -s "$D/test.json" ] && break; sleep .25; done; R=$(cat "$D/test.json" 2>/dev/null || echo '"no answer"'); echo "      $1: $R"; cp "$D/test.png" "$OUT/$1.png" 2>/dev/null; gone || quit; }
 run() { start "$1" "$2"; finish "$1"; }
 is() { python3 -c 'import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if eval(sys.argv[2]) else 1)' "$R" "$1" 2>/dev/null; }
@@ -31,7 +32,7 @@ sw_vers | tr '\n' ' '; echo
 if [ -n "$ELECTRON" ]; then
   echo "== the Electron version, left running so the installer has to close it"
   sudo installer -pkg "$ELECTRON" -target / >/dev/null; env -u LILY_OLD open -a "$APP"; "$T/hand" wait 60; sleep 12; quit
-  echo "      Electron opens in: $(speed) $(sleep 1; quit; speed)"; sleep 10; "$T/hand" drag 150 10 0 40; sleep 1; echo "      Electron window dragged to: $("$T/hand" where)"; echo "      Electron memory: $(mem 'Lily Planner')"; du -sm "$APP"; screencapture -x "$OUT/electron.png"
+  echo "      Electron opens in: $(speed)"; screencapture -x "$OUT/electron-first.png"; sleep 10; "$T/hand" drag 150 10 0 40; sleep 1; echo "      Electron window dragged to: $("$T/hand" where)"; echo "      Electron memory: $(mem 'Lily Planner')"; du -sm "$APP"; screencapture -x "$OUT/electron.png"
 fi
 echo "== install"
 check "installer runs" sudo installer -pkg "$PKG" -target /
@@ -72,12 +73,11 @@ check "sound without a click" is 'r["audio"]=="running"'
 check "first window comes from the old window.json" is 'r["size"]==[900,600]'
 check "old folder untouched" test "$before" = "$(sum "$LILY_OLD")"
 
-run timing 'const n = performance.getEntriesByType("navigation")[0], t0 = performance.timeOrigin, p = performance.getEntriesByType("paint").map(x => [x.name, x.startTime]); return { origin: t0, dom: n.domInteractive, dcl: n.domContentLoadedEventEnd, load: n.loadEventEnd, now: performance.now(), p, res: performance.getEntriesByType("resource").map(r => [r.name.split("/").pop(), Math.round(r.startTime), Math.round(r.responseEnd)]) };'
 echo "== saved plans"
 ASK='const p = await Pics.get("vtest"); return { mark: S.testMark, pic: p?.length };'
 run restart "$ASK"; check "survives a restart" is 'r=={"mark":"one","pic":400026}'
 run quitfast 'S.testMark = "two"; save(); return 1;'; run quitfast2 "$ASK"; check "a change right before quitting is kept" is 'r["mark"]=="two"'
-start term 'S.testMark = "three"; save(); await new Promise(() => { });'; "$T/hand" wait 30 >/dev/null; sleep 2; pkill -x "Lily Planner"; check "closes when the installer asks" gone; run term2 "$ASK"; check "nothing lost when the installer closes it" is 'r["mark"]=="three"'
+start term 'S.testMark = "three"; save(); await new Promise(() => { });'; ready 1; pkill -x "Lily Planner"; check "closes when the installer asks" gone; run term2 "$ASK"; check "nothing lost when the installer closes it" is 'r["mark"]=="three"'
 check "installs the newer version" sudo installer -pkg "$NEW" -target /
 echo "      now $(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")"
 run reinstall "$ASK"; check "survives a new version" is 'r=={"mark":"three","pic":400026}'
@@ -91,7 +91,7 @@ start mouse 'window.L = []; for (const t of ["mousedown", "click"]) addEventList
 const b = [...document.querySelectorAll("#top button")].filter(x => x.offsetParent).map(x => { const r = x.getBoundingClientRect(); return [x.textContent.trim().slice(0, 12), Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; });
 document.title = "x"; await fetch("/index.html"); localStorage.setItem("test-buttons", JSON.stringify(b)); let n = 0, worst = 0, last = performance.now(); setInterval(() => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; n++; }, 100);
 await new Promise(r => setTimeout(r, 24000)); return { L, b, h1: (r => [r.x, r.y, r.width, r.height])(document.querySelector("#top h1").getBoundingClientRect()), tick: [n, Math.round(worst)] };'
-"$T/hand" wait 30 >/dev/null; sleep 3; p1=$("$T/hand" where); echo "      at $p1"; check "position comes back" test "$p1" = "40 60 900 600"
+ready 1; p1=$("$T/hand" where); echo "      at $p1"; check "position comes back" test "$p1" = "40 60 900 600"
 screencapture -x "$OUT/screen.png"
 "$T/hand" drag 150 25 60 30; sleep 1; p2=$("$T/hand" where); check "title moves the window ($p2)" test "$p2" = "100 90 900 600"
 "$T/hand" click 508 25; sleep 1
@@ -103,15 +103,17 @@ cat "$D/Library/Application Support/com.lilyplanner.app/window.json"; echo
 echo "== panels, keys, copying, links and reminders"
 key() { osascript -e "tell application \"System Events\" to $1" >/dev/null; sleep "${2:-1}"; }
 echo '{"made":"up"}' > "$T/pick.json"; rm -f "$HOME/Documents/test-save.json"
+# The save panel must also not stand in the way of the installer.
+start sheet 'await (await claude.use("downloads")).save({ filename: "no.json", data: "x" });'; ready 3; pkill -x "Lily Planner"; check "closes with a save panel open" gone; quit
 start panels 'const out = {}, d = await claude.use("downloads"), desk = await claude.use("desktop"), nap = ms => new Promise(r => setTimeout(r, ms));
 out.save = await d.save({ filename: "../../test-save.json", data: "ä saved" }).then(v => String(v), e => "refused " + e.message);
 out.cancel = await d.save({ filename: "no.json", data: "x" }).then(v => String(v), e => "refused " + e.message);
 const box = document.createElement("div"); box.style.cssText = "position:fixed;inset:100px 0 0;z-index:9999;background:#fff"; box.innerHTML = "<label style=\"position:absolute;left:0;top:0;width:200px;height:100px\">file<input type=file accept=\".json,.txt\"></label><button style=\"position:absolute;left:300px;top:0;width:200px;height:100px\">copy</button><input id=tt style=\"position:absolute;left:600px;top:0;width:200px;height:100px\" value=typed>"; document.body.append(box);
 box.querySelector("button").onclick = () => navigator.clipboard.writeText("copied text").then(() => out.copy = "ok", e => out.copy = String(e));
 out.file = await new Promise(r => { box.querySelector("input").onchange = async e => r([e.target.files[0].name, (await e.target.files[0].text()).trim()]); setTimeout(() => r("none"), 25000); });
-await nap(12000); out.typed = document.getElementById("tt").value; out.width = innerWidth;
+await nap(14000); out.typed = document.getElementById("tt").value; out.width = innerWidth;
 await desk.notification.show({ body: "Test reminder" }); open("https://example.com/"); await nap(4000); return out;'
-"$T/hand" wait 30 >/dev/null; sleep 4; screencapture -x "$OUT/save.png"; key "key code 36" 3; key "key code 53" 3
+ready 3; screencapture -x "$OUT/save.png"; key "key code 36" 3; key "key code 53" 3
 "$T/hand" click 100 150; sleep 3; key 'keystroke "g" using {command down, shift down}' 2; key "keystroke \"$T/pick.json\"" 2; key "key code 36" 2; screencapture -x "$OUT/pick.png"; key "key code 36" 2
 "$T/hand" click 400 150; sleep 1; "$T/hand" click 700 150; key 'keystroke "a" using command down'; key 'keystroke "v" using command down'; key 'keystroke "=" using command down'
 sleep 8; screencapture -x "$OUT/reminder.png"; finish panels
@@ -121,7 +123,7 @@ check "copying, then select all and paste" is 'r["copy"]=="ok" and r["typed"]=="
 
 echo "== as she opens it, in its normal place"
 unset LILY_OLD; [ -d "$REAL" ] && real=$(sum "$REAL")
-for i in 1 2 3; do echo "      opens in: $(speed)"; [ $i = 3 ] || { sleep 2; quit; }; done
+for i in 1 2 3; do echo "      opens in: $(speed)"; screencapture -x "$OUT/first.png"; [ $i = 3 ] || { sleep 2; quit; }; done
 sleep 10; echo "      memory: $(mem 'Lily Planner|WebKit.*(WebContent|GPU|Networking)')"; screencapture -x "$OUT/normal.png"
 "$BIN" & sleep 3; check "only one copy runs" test "$(pgrep -x 'Lily Planner' | wc -l | tr -d ' ')" = 1
 "$T/hand" click 27 26; check "the red button quits" gone
