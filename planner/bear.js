@@ -118,9 +118,10 @@ const Bear = (() => {
   // Drawing every frame from here keeps the whole of Safari's engine busy, so there a planned move is handed to the screen as one animation. frame() only
   // runs all the time while something else moves him (a leap, a hand, a widget, his words); otherwise it just looks in twice a second.
   const at = () => trip ? clamp((performance.now() - trip.at) / trip.ms, 0, 1) : 0, here = () => { if (trip) trip.f(at()); }, spot = () => `translate(${x - W / 2}px,${y - lift - H}px)`;
+  const stop = () => { slide.forEach(a => a.cancel()); slide = []; };
   function drawn() {                                    // Safari only: true if nothing has to be drawn from here for now
     const r = perch?.el.getBoundingClientRect(), now = [y, r?.left, innerWidth].join(), steady = now === seen && !moving && !held && !free && !bub.classList.contains('up'); seen = now;
-    if (!steady || slide.trip !== trip) { slide.forEach(a => a.cancel()); slide = []; }
+    if (!steady || slide.trip !== trip) stop();
     if (steady && trip && !slide.length) {
       const him = [], body = [], shade = [], { n, ms: duration, at: startTime } = trip;
       for (let i = 0; i <= n; i++) { trip.f(i / n); him.push({ transform: spot() }); body.push({ transform: inner.style.transform || 'none' }); shade.push({ transform: `translateY(${lift}px) scale(${1 - lift / 90})`, opacity: 1 - lift / 90 }); }
@@ -156,7 +157,7 @@ const Bear = (() => {
     const b = el.querySelector('button'); b.addEventListener('pointerdown', grab); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) poke(); } });
   }
   function set(want) {
-    if (want === on) return; if (!el) build(); on = want; el.hidden = bub.hidden = !on; if (!on) { ++token; trip = null; held = null; busy = false; return; }
+    if (want === on) return; if (!el) build(); on = want; el.hidden = bub.hidden = !on; if (!on) { ++token; trip = null; stop(); held = null; busy = false; return; }
     x = Scene.still() ? innerWidth - 90 : inside(innerWidth / 2); perch = null; y = ground(); lastSaid = performance.now() - 45500; cancelAnimationFrame(raf); frame(); Scene.still() ? (calm(), speak(line(...mood()))) : live();
   }
   return { set, cheer, say: speak };
