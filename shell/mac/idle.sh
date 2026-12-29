@@ -23,7 +23,7 @@ measure() {   # <scene> <app> <name>
   for _ in $(seq 120); do [ -e "$d/ready" ] && break; sleep .25; done; sleep 4
   case $1 in covered) "$T/cover" & cover=$!;; minimised) osascript -e 'tell application "System Events" to set value of attribute "AXMinimized" of window 1 of process "Lily Planner" to true' >/dev/null || echo "could not minimise";; esac
   sleep 9; local P='Lily Planner$' W='WebKit.WebContent' G='WebKit.GPU' S='WindowServer$'
-  t0=$(now); a="$(used "$P") $(used $W) $(used $G) $(used "$S")"; [ -n "${SAMPLE:-}" ] && sample com.apple.WebKit.WebContent 8 -file "$OUT/$(basename "$1")-page.txt" >/dev/null 2>&1
+  t0=$(now); a="$(used "$P") $(used $W) $(used $G) $(used "$S")"; [ -n "${SAMPLE:-}" ] && sample com.apple.WebKit.WebContent 8 -file "$OUT/$(basename "$1")-$3-page.txt" >/dev/null 2>&1
   [ -n "${SHOTS:-}" ] && screencapture -x "$OUT/$(basename "$1")-$3.png"
   sleep $((SECS - ${SAMPLE:+9 -} 0)); b="$(used "$P") $(used $W) $(used $G) $(used "$S")"; t1=$(now)
   for _ in $(seq 60); do [ -s "$d/test.json" ] && break; sleep .5; done; [ -n "$cover" ] && kill $cover; wait $app 2>/dev/null

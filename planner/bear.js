@@ -107,6 +107,7 @@ const Bear = (() => {
   const cheer = () => { if (on) { const x = tally(today()); speak(line(x.d >= x.n ? 'done' : 'cheer')); act(async () => { hearts(5); await hop(2, 40) && await twirl(); }); } };
   const poke = () => { speak(Math.random() < .3 ? line('poke') : line(...mood())); act(async () => { hearts(4); await hop(1) && await twirl(); }); };
 
+  const last = {}, put = (k, v) => { if (last[k] !== v) el.style.setProperty(k, last[k] = v); };   // writing a value again costs a new look at all his parts, even when it is the same
   const wake = () => { if (on && !raf) raf = requestAnimationFrame(frame); };
   addEventListener('resize', wake);
   function frame() {
@@ -115,7 +116,7 @@ const Bear = (() => {
       if (perch) { const r = perch.el.isConnected && perch.el.getBoundingClientRect(); if (!r || r.top < 70 || r.top > innerHeight - 20) { act(() => leap(inside(x), null)); perch = null; free = true; } else { perch.dx = clamp(perch.dx, 30, r.width - 30); x = r.left + perch.dx; y = r.top + 5; } }
       else { y = ground(); x = inside(x); }
     }
-    el.style.transform = `translate(${x - W / 2}px,${y - lift - H}px)`; el.style.setProperty('--sh', free || held ? 0 : 1 - lift / 90); el.style.setProperty('--ly', lift + 'px');
+    put('transform', `translate(${x - W / 2}px,${y - lift - H}px)`); put('--sh', free || held ? 0 : 1 - lift / 90); put('--ly', lift + 'px');
     if (bub.classList.contains('up')) { if (performance.now() > hushAt) bub.classList.remove('up'); const w = bub.offsetWidth, h = bub.offsetHeight, bx = clamp(x - w / 2, 10, innerWidth - w - 10); bub.style.transform = `translate(${bx}px,${Math.max(8, y - lift - H - h - 8)}px)`; bub.style.setProperty('--tip', clamp(x - bx, 22, w - 22) + 'px'); }
     raf = 0; if (busy || held || free || perch || !Scene.still() || bub.classList.contains('up')) wake();   // with animations off he stands still, and there is nothing to draw
   }
@@ -124,8 +125,15 @@ const Bear = (() => {
     const move = v => { if (!moved && Math.hypot(v.clientX - sx, v.clientY - sy) > 5) { moved = true; ++token; calm(); held = true; perch = null; pose('air', 'dangle'); wake(); } if (moved) { x = v.clientX + ox; y = v.clientY + oy; } };
     track(move, () => { if (!moved) return poke(); held = null; free = true; act(async () => { }); });
   }
+  // Safari paints a whole drawing again, shadow and all, for every step of anything moving inside it. So there each moving part is its own small drawing, painted once and only moved.
+  function split(svg) {
+    const bod = make('div', { className: 'bod' }), [head, face, open] = ['.head', '.face', '.open'].map(c => svg.querySelector(c));
+    const own = (g, ...more) => { const s = svg.cloneNode(); s.setAttribute('class', more.length ? '' : g.getAttribute('class') || ''); s.append(...g.childNodes); if (!more.length) return s; const d = make('div', { className: g.getAttribute('class') }); d.append(s, ...more); return d; };
+    const eyes = own(open); open.remove(); const looks = own(face, eyes); face.remove(); const top = own(head, looks);
+    bod.append(...[...svg.children].map(g => g === head ? top : own(g))); svg.replaceWith(bod); return bod;
+  }
   function build() {
-    el = make('div', { id: 'teddy', innerHTML: `<i class="shade"></i><button aria-label="Teddy. Press for a kind word.">${ART}</button>` }); inner = el.querySelector('svg');
+    el = make('div', { id: 'teddy', innerHTML: `<i class="shade"></i><button aria-label="Teddy. Press for a kind word.">${ART}</button>` }); inner = el.querySelector('svg'); if (CSS.supports('font', '-apple-system-body')) inner = split(inner);
     bub = make('div', { id: 'says', role: 'status' }); document.body.append(el, bub);
     const b = el.querySelector('button'); b.addEventListener('pointerdown', grab); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) poke(); } });
   }

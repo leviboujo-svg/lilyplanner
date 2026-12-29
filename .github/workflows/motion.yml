@@ -5,15 +5,18 @@ jobs:
   idle:
     runs-on: macos-26
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { set: ["all nobear nolights neither covered minimised", "nolights tmp-probe/bear-nofilter tmp-probe/bear-noparts tmp-probe/bear-noprops tmp-probe/bear-layer tmp-probe/bear-moveonly tmp-probe/bear-csswalk tmp-probe/lights-noblur tmp-probe/lights-steps nobear"] } }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm ci --include=dev
-      - run: node build.js
-      - run: ROUNDS=2 bash shell/mac/idle.sh "${{ matrix.set }}" "out/mac/Lily Planner.app"
-      - run: ROUNDS=1 SAMPLE=1 SHOTS=1 bash shell/mac/idle.sh "$(echo "${{ matrix.set }}" | cut -d' ' -f1,2)" "out/mac/Lily Planner.app"
+      - run: |
+          node build.js && mkdir -p apps && mv "out/mac/Lily Planner.app" apps/new.app
+          mv planner planner-new && git checkout -q 1d5103c -- planner shell/mac/main.swift && node build.js && mv "out/mac/Lily Planner.app" apps/old.app
+      - run: SHOTS=1 ROUNDS=1 SECS=5 bash shell/mac/idle.sh tmp-probe/grid apps/old.app apps/new.app
+      - run: ROUNDS=3 bash shell/mac/idle.sh "all nolights covered minimised neither" apps/old.app apps/new.app
+      - run: ROUNDS=1 SAMPLE=1 bash shell/mac/idle.sh "nolights" apps/old.app apps/new.app
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "idle-${{ strategy.job-index }}", path: out/idle }
+        with: { name: idle, path: out/idle }
