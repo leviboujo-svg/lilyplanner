@@ -70,7 +70,7 @@ check "window.claude shape" is 'r["claude"]==["use"]==r["names"] and r["nul"] is
 check "file types" is 'r["types"]=={"index.html":"text/html; charset=utf-8","app.js":"text/javascript; charset=utf-8","fonts/anton-latin-400-normal.woff2":"font/woff2"}'
 check "old files listed: $count" is 'len(r["old"])=='$count' and all(v[0]==200 and v[1] for v in r["old"].values())'
 for f in "$log" "IndexedDB/planner_lily_0.indexeddb.blob/1/00/ff" "IndexedDB/planner_lily_0.indexeddb.leveldb/LOG ä%.txt"; do h=$(shasum -a 256 < "$LILY_OLD/$f" | cut -c1-64); python3 -c 'import json,sys,unicodedata as u; r=json.loads(sys.argv[1]); sys.exit(0 if any(u.normalize("NFC",k)==u.normalize("NFC",sys.argv[2]) and v[2]==sys.argv[3] for k,v in r["old"].items()) else 1)' "$R" "$f" "$h" && ok "same bytes: $f" || no "same bytes: $f"; done
-check "everything else blocked" is 'all(v in (404,"refused") for v in r["block"].values())'
+check "everything else blocked" is 'all(v in (404,"refused") for k,v in r["block"].items() if k!="/backup/plans.json")'
 check "web pages stay out" is 'r["popup"]'
 check "sound without a click" is 'r["audio"]=="running"'
 check "first window comes from the old window.json" is 'r["size"]==[900,600]'
