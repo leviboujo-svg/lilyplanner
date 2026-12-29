@@ -3,30 +3,29 @@
 const Coach = (() => {
   const bag = {}; let last = null, asked = '';
   // one of several wordings, never the same one twice in a row
-  const one = (k, L) => { if (!bag[k]?.length) { const was = bag[k]?.was; bag[k] = [...L.keys()].sort(() => Math.random() - .5); if (L.length > 1 && bag[k][bag[k].length - 1] === was) bag[k].reverse(); } const i = bag[k].pop(); bag[k].was = i; return L[i] ?? L[0]; };
-  const list = (L, n = 3) => { const a = L.slice(0, n); if (L.length > n) return `${a.join(', ')} and ${L.length - n} more`; return a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] || ''; };
+  const one = (k, L) => { if (!bag[k]?.length) { const was = bag[k]?.was; bag[k] = [...L.keys()].sort(() => Math.random() - .5); if (L.length > 1 && bag[k].at(-1) === was) bag[k].reverse(); } const i = bag[k].was = bag[k].pop(); return L[i] ?? L[0]; };
+  const list = (L, n = 3) => { const a = L.slice(0, n); if (L.length > n) return `${a.join(', ')} and ${L.length - n} more`; return a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0] || ''; };
   const q$ = n => `"${n.length > 60 ? n.slice(0, 58) + '...' : n}"`, days = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
-  const isNow = () => cur === today(), dayName = () => isNow() ? 'today' : say(cur, { weekday: 'long' }), Day = () => isNow() ? 'Today' : say(cur, { weekday: 'long' });
+  const isNow = () => cur === today(), dayName = () => isNow() ? 'today' : say(cur, { weekday: 'long' }), Day = () => isNow() ? 'Today' : dayName(), whole = n => n.replace(/ \([^)]*\)$/, '');   // a step without its deadline's name
   const open = () => tasksOn(cur).filter(t => !t.done), habits = () => S.small.filter(g => !S.ticks[cur]?.[g.id]);
   const due = () => S.school.filter(x => x.due >= today()).sort((a, b) => a.due < b.due ? -1 : 1);
   const fixed = () => fixedOn(cur).filter(b => b.t != null), ahead = () => isNow() ? fixed().filter(b => b.t + b.m > nowMin()) : fixed();
-  const best = k => { const L = S.tests[k]; return L.length ? (TESTS[k].up ? Math.max : Math.min)(...L.map(x => x.v)) : null; };
-  const share = k => { const b = best(k), t = TESTS[k]; return b == null ? 0 : t.up ? b / t.best : t.best / b; };
+  const share = k => { const b = bestOf(k), t = TESTS[k]; return b == null ? 0 : t.up ? b / t.best : t.best / b; };
 
   /* ---- what matters most right now ---- */
   function ranked() {
-    const soon = id => { const x = S.school.find(z => z.id === id); return x ? gap(today(), x.due) : 99; };
+    const soon = id => { const x = byId(S.school, id); return x ? gap(today(), x.due) : 99; };
     return open().map((t, i) => ({ t, s: (t.dl ? soon(t.dl) <= 2 ? -200 : -40 : 0) + (t.t != null ? -60 + t.t / 100 : 0) + i })).sort((a, b) => a.s - b.s).map(x => x.t);
   }
   const TINY = [[/instructions/i, 'Read them once and underline what they want.'], [/find sources/i, 'Find just one good source.'], [/essay|write|draft|outline|report/i, 'Open the document and write one messy sentence.'], [/read|chapter|book/i, 'Read one page. Just one.'], [/study|notes|exam|quiz|test|practi[cs]e|review/i, 'Get your notes out and do one question.'], [/clean|tidy|laundry|room|dishes|organi[sz]e/i, 'Set a timer for 5 minutes and stop when it rings.'], [/email|e-mail|call|text|message|phone|book|appointment/i, 'Write down the one thing you need to say, then send or dial.'], [/job|resume|apply|application|interview/i, 'Open the page and fill in just the top part.'], [/buy|shop|groceries|store|pick up/i, 'Write the list first. That is the whole first step.'], [/workout|gym|run|walk|jog|train/i, 'Put your shoes on. That counts as starting.'], [/homework|assignment|project/i, 'Read the instructions once and underline what they want.']];
-  const tiny = n => TINY.find(([r]) => r.test(n.replace(/ \([^)]*\)$/, '')))?.[1] || one('tiny', ['Do just the first two minutes of it.', 'Set a 5 minute timer and only do that much.', 'Get out what you need for it. That is step one.']);
+  const tiny = n => TINY.find(([r]) => r.test(whole(n)))?.[1] || one('tiny', ['Do just the first two minutes of it.', 'Set a 5 minute timer and only do that much.', 'Get out what you need for it. That is step one.']);
   function first(skip = 0) {
     const L = ranked(), now = isNow() && fixed().find(b => b.t <= nowMin() && b.t + b.m > nowMin()), next = isNow() && fixed().find(b => b.t > nowMin() && b.t - nowMin() <= 30);
     if (now && !skip) return `You have ${q$(now.n)} until ${clock(now.t + now.m)}. Just be there for that. ${L.length ? `After it, ${q$(L[0].n)}.` : 'Nothing else needs you today.'}`;
     if (next && !skip) return `${q$(next.n)} starts at ${clock(next.t)}, so get ready for that first. ${L.length ? `${q$(L[0].n)} can wait until after.` : ''}`.trim();
     const t = L[skip % (L.length || 1)], h = habits();
     if (!t) return h.length ? `No tasks left ${isNow() ? 'today' : `on ${dayName()}`}. A small habit is a nice one to do now: ${h[skip % h.length].n}.` : tasksOn(cur).length || S.small.length ? 'Everything is done. Your only job now is to enjoy it.' : 'Your list is empty. Add one small thing, or take the day off. Both are fine.';
-    const x = t.dl && S.school.find(z => z.id === t.dl), why = x && gap(today(), x.due) <= 2 ? ` It is due ${days(gap(today(), x.due))}.` : t.t != null ? ` It is in your plan for ${clock(t.t)}.` : '';
+    const x = byId(S.school, t.dl), n = x && gap(today(), x.due), why = n <= 2 ? ` It is due ${days(n)}.` : t.t != null ? ` It is in your plan for ${clock(t.t)}.` : '';
     return `${one('first', ['Start with', 'I would pick', 'Go for'])} ${q$(t.n)}.${why} ${tiny(t.n)}`;
   }
 
@@ -70,11 +69,11 @@ const Coach = (() => {
   }
   function tests(q) {
     const k = /rush/.test(q) ? 'rush' : /drag/.test(q) ? 'drag' : /shuttle/.test(q) ? 'shuttle' : /lift|sandbag/.test(q) ? 'lift' : null;
-    const row = z => { const b = best(z), t = TESTS[z]; return b == null ? `${t.n}: ${t.goal}${t.up ? '' : ` in ${showRes(z, t.best)}`}. No result saved yet.` : share(z) >= 1 ? `${t.n}: your best is ${showRes(z, b)}, and the goal is ${showRes(z, t.best)}. You have met it!` : `${t.n}: your best is ${showRes(z, b)}, and the goal is ${showRes(z, t.best)}. ${t.up ? `${+(t.best - b).toFixed(1)} m to go.` : `${Math.ceil(b - t.best)} seconds to go.`}`; };
+    const row = z => { const b = bestOf(z), t = TESTS[z]; return b == null ? `${t.n}: ${t.goal}${t.up ? '' : ` in ${showRes(z, t.best)}`}. No result saved yet.` : share(z) >= 1 ? `${t.n}: your best is ${showRes(z, b)}, and the goal is ${showRes(z, t.best)}. You have met it!` : `${t.n}: your best is ${showRes(z, b)}, and the goal is ${showRes(z, t.best)}. ${t.up ? `${+(t.best - b).toFixed(1)} m to go.` : `${Math.ceil(b - t.best)} seconds to go.`}`; };
     if (k) return { t: row(k) };
-    const ks = Object.keys(TESTS), met = ks.filter(z => share(z) >= 1), tried = ks.filter(z => best(z) != null); if (met.length === 4) return { t: 'You have met all four FORCE targets. Now it is about keeping them comfortable.' };
+    const ks = Object.keys(TESTS), met = ks.filter(z => share(z) >= 1), tried = ks.filter(z => bestOf(z) != null); if (met.length === 4) return { t: 'You have met all four FORCE targets. Now it is about keeping them comfortable.' };
     if (!tried.length) return { t: 'The FORCE evaluation has four parts: sandbag lift, loaded shuttles, 20 m rushes and the sandbag drag. Try one gently some time and save the result, so we know where you are starting.' };
-    const w = tried.filter(z => share(z) < 1).sort((a, b) => share(a) - share(b))[0]; return { t: `${met.length} of 4 met so far. ${w ? `The one with the most room is ${row(w)}` : `Still to try: ${list(ks.filter(z => best(z) == null).map(z => TESTS[z].n))}.`}` };
+    const w = tried.filter(z => share(z) < 1).sort((a, b) => share(a) - share(b))[0]; return { t: `${met.length} of 4 met so far. ${w ? `The one with the most room is ${row(w)}` : `Still to try: ${list(ks.filter(z => bestOf(z) == null).map(z => TESTS[z].n))}.`}` };
   }
 
   /* ---- the day, dates and school ---- */
@@ -101,7 +100,7 @@ const Coach = (() => {
     const g = top(S.small); if (g) return { t: `${g.n} is ${S.ticks[today()]?.[g.id] ? 'ticked for today. Nice.' : 'not ticked yet today.'}` };
     const G = top(S.goals); return G ? goal(G) : null;
   }
-  function school() { const L = due(); if (!L.length) return { t: `No deadlines saved right now.${S.dates.some(x => /school/i.test(x.n) && x.d > today()) ? ' ' + when(S.dates.find(x => /school/i.test(x.n))) : ''} Add them in the Month tab and I will split them into steps.`, b: [['Open Month', 'cgo', 'month']] }; const x = L[0], s = S.tasks.filter(t => t.dl === x.id && !t.done).sort((a, b) => a.d < b.d ? -1 : 1)[0]; return { t: `${when({ n: x.n, d: x.due })} ${s ? `Next step: ${s.n.replace(/ \([^)]*\)$/, '')}.` : 'All its steps are done.'}${L.length > 1 ? ` ${L.length - 1} more after that.` : ''}` }; }
+  function school() { const L = due(); if (!L.length) return { t: `No deadlines saved right now.${S.dates.some(x => /school/i.test(x.n) && x.d > today()) ? ' ' + when(S.dates.find(x => /school/i.test(x.n))) : ''} Add them in the Month tab and I will split them into steps.`, b: [['Open Month', 'cgo', 'month']] }; const x = L[0], s = S.tasks.filter(t => t.dl === x.id && !t.done).sort((a, b) => a.d < b.d ? -1 : 1)[0]; return { t: `${when({ n: x.n, d: x.due })} ${s ? `Next step: ${whole(s.n)}.` : 'All its steps are done.'}${L.length > 1 ? ` ${L.length - 1} more after that.` : ''}` }; }
   function goal(g) { const L = (g ? [g] : S.goals).filter(x => x.s.some(s => !s.done)); if (!L.length) return { t: S.goals.length ? 'Every step of your goals is ticked. Time to dream up a new one.' : 'No big goals yet. Add one in the Goals tab.', b: [['Open Goals', 'cgo', 'goals']] }; const x = g || one('goal' + L.map(z => z.id), L), s = x.s.find(y => !y.done); return { t: `${q$(x.n)}: the next small step is ${q$(s.n)}. ${x.s.filter(y => y.done).length} of ${x.s.length} steps done.`, b: [['Add it to my tasks', 'cadd', s.n]] }; }
   function studied() { const s = S.study.days[today()] || 0, g = (S.study.set.goal || 120) * 60, m = Math.round(s / 60), h = m >= 60 ? `${m / 60 | 0}h ${m % 60}m` : `${m} minutes`; return m ? `You have studied ${h} today${s >= g ? ', past your usual goal' : ''}.` : ''; }
 
@@ -176,7 +175,7 @@ const Coach = (() => {
     }
     if (/^(ok(ay)?|yes|yeah|yep|sure|cool|great|nice|good|got it|alright)[.! ]*$/.test(q)) return { t: one('ok', ['Go on then. I will be here.', 'Good. One small thing, then come back.', 'Lovely. Tick it when it is done.']) };
     const x = how(q); if (x && /how|form|technique|proper|correct|explain|what('?s| is| are)|show me|tips?/.test(q) && !/how (many|much|long|far|close|heavy)|easier|harder|force|goal|my /.test(q)) { last = 'how'; return { t: `${x[1]}: ${x[2]} Easier: ${x[3]}.` }; }
-    let top = null, score = 0; for (const t of TOPICS) if (t[1].test(q)) { const m = q.match(t[1])[0].length, s = t[3] + Math.min(m, 20) / 40; if (s > score) { top = t; score = s; } }
+    let top = null, score = 0; for (const t of TOPICS) { const m = q.match(t[1]), s = m && t[3] + Math.min(m[0].length, 20) / 40; if (s > score) { top = t; score = s; } }
     const asking = /\b(when|how long|how many days|due|what time (is|do|does))\b/.test(q), n = (asking || score < 1.6 && !/^(hi|hey|hello|thank)/.test(q)) && named(q); if (n) { last = 'named'; return n; }
     if (!top) { last = null; return { t: one('none', ['I do not have an answer for that one. I am good at what to do first, planning your day, workouts, deadlines and pep talks.', 'That one is past me. Try "what should I do first", "easier workout" or "when is my essay due".']) }; }
     skip = 0; last = top[0]; asked = q; return wrap(top[2](q));

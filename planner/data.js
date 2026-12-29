@@ -1,11 +1,22 @@
 // Everything the planner knows: dates, starting content, saving, workouts, school steps, calendar files, day planning.
+/* ---- small helpers every file shares ---- */
+const times = (n, f) => Array.from({ length: n }, (_, i) => f(i)), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), byId = (L, id) => L.find(x => x.id === id);
+const make = (tag, props) => Object.assign(document.createElement(tag), props), seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const stops = (gradient, ...L) => { for (const [at, colour] of L) gradient.addColorStop(at, colour); return gradient; }, dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+// f gets 0 to 1 over so many milliseconds, until it returns false
+function glide(ms, f) { const t0 = performance.now(), go = t => { const k = clamp((t - t0) / ms, 0, 1); if (f(k) !== false && k < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); }
+// follows the pointer until it is let go; gives back a way to stop sooner
+function track(move, done) { const on = { pointermove: move, pointerup: e => { stop(); done(e); }, pointercancel: e => { stop(); done(e); } }, stop = () => { for (const k in on) removeEventListener(k, on[k]); }; for (const k in on) addEventListener(k, on[k]); return stop; }
+
 const pad = n => String(n).padStart(2, '0'), uid = () => Math.random().toString(36).slice(2, 9);
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const shift = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return iso(d); };
 const gap = (a, b) => Math.round((day(b) - day(a)) / 864e5);
-const today = () => iso(new Date()), nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-const say = (s, o) => day(s).toLocaleDateString('en-CA', o || { weekday: 'long', month: 'long', day: 'numeric' });
+const today = () => iso(new Date()), minutes = d => d.getHours() * 60 + d.getMinutes(), nowMin = () => minutes(new Date());
+const say = (s, o) => day(s).toLocaleDateString('en-CA', o || { weekday: 'long', ...LONG });
+const SHORT = { month: 'short', day: 'numeric' }, LONG = { month: 'long', day: 'numeric' };
+const sunday = s => shift(s, -day(s).getDay()), week = s => times(7, i => shift(s, i)), dates = s => `${say(s, SHORT)} to ${say(shift(s, 6), SHORT)}`, monthLength = d => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
 const clock = m => `${(m / 60 | 0) % 12 || 12}:${pad(m % 60)}${m < 720 || m >= 1440 ? ' am' : ' pm'}`;
 const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }, hhmm = m => `${pad(m / 60 | 0)}:${pad(m % 60)}`;
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -62,25 +73,25 @@ const start = () => ({
   routine: [{ id: 'r1', d: 2, n: 'Walk with cousin', t: 1020, m: 60 }, { id: 'r2', d: 3, n: 'Tutoring with cousin', t: 960, m: 60 }, { id: 'r3', d: 3, n: 'Cadets', t: 1110, m: 150 }, { id: 'r4', d: 4, n: 'Cadets', t: 1110, m: 150 }, { id: 'r5', d: 5, n: 'Cadets', t: 1110, m: 150 }],
   split: ['rest', 'lift', 'walk', 'rest', 'rush', 'rest', 'shuttle'],
   goals: [
-    { id: 'g1', n: 'An organized school life', s: [['Import my class schedule'], ['Add every deadline I know about'], ['Pick one spot for studying'], ['Look at the week ahead every Sunday']] },
-    { id: 'g2', n: 'A steady income', s: [['Update my resume'], ['List 10 places I would like to work'], ['Send 3 applications'], ['Practise 5 interview questions']] },
-    { id: 'g3', n: 'Feeling strong and healthy', s: [['Do 3 workouts in one week'], ['Try all 4 FORCE tests once'], ['Fill in a whole week of habits']] },
-    { id: 'g4', n: 'Ready for BMQ', s: [['Ask the recruiting centre what else to expect, such as marches'], ['Confirm my start date'], ['Meet all 4 FORCE targets in practice']] }
-  ].map(g => ({ ...g, s: g.s.map(([n], i) => ({ id: g.id + i, n, done: false })) })),
+    { id: 'g1', n: 'An organized school life', s: ['Import my class schedule', 'Add every deadline I know about', 'Pick one spot for studying', 'Look at the week ahead every Sunday'] },
+    { id: 'g2', n: 'A steady income', s: ['Update my resume', 'List 10 places I would like to work', 'Send 3 applications', 'Practise 5 interview questions'] },
+    { id: 'g3', n: 'Feeling strong and healthy', s: ['Do 3 workouts in one week', 'Try all 4 FORCE tests once', 'Fill in a whole week of habits'] },
+    { id: 'g4', n: 'Ready for BMQ', s: ['Ask the recruiting centre what else to expect, such as marches', 'Confirm my start date', 'Meet all 4 FORCE targets in practice'] }
+  ].map(g => ({ ...g, s: g.s.map((n, i) => ({ id: g.id + i, n, done: false })) })),
   vision: [], look: { bg: 'princess', lights: 'twinkle', glass: 62, bear: true, motion: true }, grid: {}, fit: 1, remind: false, tab: 'today'
 });
 
 const KEY = 'lily-planner-2027';
 let canSave = true;
-function read() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? mend(s) : start(); } catch { return start(); } }
+function read() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s?.v === 1 ? mend(s) : start(); } catch { return start(); } }
 function mend(s) {                                      // older saves and backups gain anything added since
-  const out = { ...start(), ...s }; out.look = { ...start().look, ...s.look }; out.study = { ...start().study, ...s.study }; if (!HOME[out.tab]) out.tab = 'today';
+  const fresh = start(), out = { ...fresh, ...s, look: { ...fresh.look, ...s.look }, study: { ...fresh.study, ...s.study } }; if (!HOME[out.tab]) out.tab = 'today';
   if (!s.habits && s.small) {                           // the first version's little goals become habits; anything ticked or renamed is kept
     const was = { s1: ['Take meds', 'Meds'], s2: ['Move a little', 'Move'] }, used = Object.values(s.ticks || {}).some(k => k.s3);
     out.small = s.small.filter(g => !(g.id === 's3' && g.n === 'Tidy for 10 minutes' && !used)).map(g => was[g.id]?.[0] === g.n ? { ...g, n: was[g.id][1] } : g);
     if (!out.small.some(g => /water/i.test(g.n))) out.small.unshift({ id: 's4', n: 'Water' });
   }
-  out.habits = 1; if (!s.fit) { out.grid = {}; delete out.layout; out.fit = 1; }   // everything was re-measured to fit one page, so older arrangements start over
+  if (!s.fit) { out.grid = {}; delete out.layout; }   // everything was re-measured to fit one page, so older arrangements start over
   return out;
 }
 let S = read();
@@ -89,8 +100,9 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = 
 // Pictures are too big for localStorage, so they sit in IndexedDB on this computer.
 const Pics = (() => {
   const mem = {}; let db;
-  const open = () => db ||= new Promise((ok, no) => { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore('pics'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  const run = async (mode, f) => { const s = (await open()).transaction('pics', mode).objectStore('pics'), r = f(s); return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
+  const answer = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const open = () => { const r = indexedDB.open(KEY, 1); r.onupgradeneeded = () => r.result.createObjectStore('pics'); return answer(r); };
+  const run = async (mode, f) => answer(f((await (db ||= open())).transaction('pics', mode).objectStore('pics')));
   return { async get(k) { if (mem[k]) return mem[k]; try { return mem[k] = await run('readonly', s => s.get(k)); } catch { } },
     async put(k, v) { mem[k] = v; await run('readwrite', s => s.put(v, k)); }, async del(k) { delete mem[k]; try { await run('readwrite', s => s.delete(k)); } catch { } } };
 })();
@@ -119,20 +131,20 @@ function workout(date) {
   return { f, e, p, m };
 }
 const secs = t => { t = String(t).trim(); if (!/^\d+([:.]\d+)?$/.test(t)) return NaN; if (t.includes(':')) { const [a, b] = t.split(':').map(Number); return b < 60 ? a * 60 + b : NaN; } return Number(t); };
+const bestOf = k => { const L = S.tests[k].map(x => x.v); return L.length ? (TESTS[k].up ? Math.max : Math.min)(...L) : null; };
 const showRes = (k, v) => k === 'drag' ? `${v} m` : k === 'rush' ? `${v} s` : `${v / 60 | 0}:${pad(Math.round(v % 60))}`;
 
 /* ---- school deadlines, split into steps spread over the days left ---- */
 const STEPS = { essay: ['Read the instructions and pick an angle', 'Find sources', 'Write an outline', 'Write the first draft', 'Fix it up', 'Final read and hand it in'], exam: ['List what is on it', 'Make summary notes', 'Do practice questions', 'Go over the weak spots', 'Light review, early night'], project: ['Read the instructions and plan', 'Gather what I need', 'Do the first half', 'Do the second half', 'Check it and hand it in'], homework: ['Start it', 'Finish and check it'] };
 function splitUp(dl) {
-  const names = STEPS[dl.kind], from = today(), span = Math.max(0, gap(from, dl.due) - (dl.kind === 'exam' || gap(from, dl.due) > 3 ? 1 : 0));
-  names.forEach((n, i) => S.tasks.push({ id: uid(), dl: dl.id, n: `${n} (${dl.n})`, d: shift(from, Math.round(span * (names.length < 2 ? 1 : i / (names.length - 1)))), done: false }));
+  const names = STEPS[dl.kind], from = today(), left = gap(from, dl.due), span = Math.max(0, left - (dl.kind === 'exam' || left > 3));
+  names.forEach((n, i) => S.tasks.push({ id: uid(), dl: dl.id, n: `${n} (${dl.n})`, d: shift(from, Math.round(span * i / (names.length - 1))), done: false }));
 }
 
 /* ---- .ics calendars ---- */
 function readIcs(text) {
-  const out = [], over = []; let e = null;
-  const when = (v, p) => { const m = v.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)\d*(Z?))?/); if (!m) return null; if (!m[4] || /VALUE=DATE(;|$)/.test(p)) return { d: `${m[1]}-${m[2]}-${m[3]}`, t: null }; if (m[6]) { const x = new Date(Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5])); return { d: iso(x), t: x.getHours() * 60 + x.getMinutes() }; } return { d: `${m[1]}-${m[2]}-${m[3]}`, t: m[4] * 60 + +m[5] }; };
-  let depth = 0;
+  const out = [], over = []; let e = null, depth = 0;
+  const when = (v, p) => { const m = v.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)\d*(Z?))?/); if (!m) return null; const d = `${m[1]}-${m[2]}-${m[3]}`; if (!m[4] || /VALUE=DATE(;|$)/.test(p)) return { d, t: null }; if (!m[6]) return { d, t: m[4] * 60 + +m[5] }; const x = new Date(Date.UTC(m[1], m[2] - 1, m[3], m[4], m[5])); return { d: iso(x), t: minutes(x) }; };
   for (const l of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
     const m = l.match(/^([A-Z-]+)((?:;[^:"]*(?:"[^"]*")?)*):(.*)$/i); if (!m) continue; const [, k0, p, v] = m, k = k0.toUpperCase();
     if (k === 'BEGIN') { if (v === 'VEVENT') e = { x: [] }; else if (e) depth++; continue; }
@@ -142,7 +154,7 @@ function readIcs(text) {
     else if (k === 'EXDATE') v.split(',').forEach(z => { const w = when(z, p); w && e.x.push(w.d); }); else if (k === 'RECURRENCE-ID') e.rid = when(v, p);
     else if (k === 'RRULE') { const r = Object.fromEntries(v.split(';').map(z => z.split('='))); e.r = { f: r.FREQ, i: +r.INTERVAL || 1, by: r.BYDAY ? r.BYDAY.split(',').map(z => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(z.slice(-2))) : null, nth: r.BYDAY && /\d/.test(r.BYDAY) ? parseInt(r.BYDAY) : 0, c: +r.COUNT || 0, u: r.UNTIL ? when(r.UNTIL, '').d : null }; }
   }
-  for (const o of over) { const base = out.find(b => b.u === o.u && b.r); if (base && o.rid) base.x.push(o.rid.d); }
+  for (const o of over) out.find(b => b.u === o.u && b.r)?.x.push(o.rid.d);
   return out;
 }
 function lands(e, s) {                                  // does this event fall on day s?
@@ -153,7 +165,7 @@ function lands(e, s) {                                  // does this event fall 
     if (f === 'DAILY') return n % i === 0 && (!by || by.includes(B.getDay()));
     if (f === 'WEEKLY') { const mon = z => (z.getDay() + 6) % 7, wk = Math.round((n + mon(a) - mon(B)) / 7); return wk % i === 0 && (by || [a.getDay()]).includes(B.getDay()); }
     const mo = (B.getFullYear() - a.getFullYear()) * 12 + B.getMonth() - a.getMonth();
-    if (f === 'MONTHLY') { if (mo % i) return false; if (!by) return B.getDate() === a.getDate(); const end = new Date(B.getFullYear(), B.getMonth() + 1, 0).getDate(); return by.includes(B.getDay()) && (!nth || (nth > 0 ? Math.ceil(B.getDate() / 7) === nth : Math.ceil((end - B.getDate() + 1) / 7) === -nth)); }
+    if (f === 'MONTHLY') { if (mo % i) return false; if (!by) return B.getDate() === a.getDate(); return by.includes(B.getDay()) && (!nth || Math.ceil((nth > 0 ? B.getDate() : monthLength(B) - B.getDate() + 1) / 7) === Math.abs(nth)); }
     return f === 'YEARLY' && B.getMonth() === a.getMonth() && B.getDate() === a.getDate() && (B.getFullYear() - a.getFullYear()) % i === 0;
   };
   if (!hit(s)) return false;
@@ -167,9 +179,9 @@ const tasksOn = s => S.tasks.filter(t => t.d === s);
 const keyOn = s => [...S.dates.filter(x => x.d === s).map(x => ({ n: x.n, g: 1 })), ...S.school.filter(x => x.due === s).map(x => ({ n: `Due: ${x.n}`, g: 5 }))];
 function replan(s) {                                    // fit what is left into the free time, four things at most
   const from = s === today() ? Math.max(540, Math.ceil((nowMin() + 5) / 15) * 15) : 540, end = 1290, busy = fixedOn(s).filter(b => b.t != null).map(b => [b.t, b.t + b.m]).sort((a, b) => a[0] - b[0]);
-  const open = tasksOn(s).filter(t => !t.done); open.forEach(t => { t.t = null; }); let at = from, left = [];
-  for (const t of open) {
-    const len = t.dl ? 60 : 45; let ok = open.indexOf(t) < 4;
+  const left = []; let at = from;
+  for (const [i, t] of tasksOn(s).filter(t => !t.done).entries()) {
+    const len = t.dl ? 60 : 45; let ok = i < 4; t.t = null;
     for (let moved = true; ok && moved;) { moved = false; for (const [a, b] of busy) if (at < b && at + len > a) { at = b + 15; moved = true; } }
     if (!ok || at + len > end) { left.push(t); continue; } t.t = at; t.m = len; at += len + 15;
   }
@@ -190,15 +202,14 @@ const tally = s => {
   tint(s); const k = S.ticks[s] || {}, r = [...S.small.map(g => [g.id, g.c, k[g.id] || 0]), ...tasksOn(s).map(t => [t.id, t.c, t.done ? t.at || 1 : 0])].sort((p, q) => (p[2] || Infinity) - (q[2] || Infinity) || 0).map(([id, c, at]) => [id, c, at ? 1 : 0]);
   return { d: r.filter(x => x[2]).length, n: r.length, r };
 };
-const pct = x => !x || !x.n ? null : x.d >= x.n ? 100 : Math.min(99, Math.round(x.d / x.n * 100));
+const pct = x => !x?.n ? null : x.d >= x.n ? 100 : Math.min(99, Math.round(x.d / x.n * 100));
 // Today is counted live. A finished day keeps the score it ended with, even if tasks are moved or habits change later.
 const scoreOn = s => s >= today() ? tally(s) : S.score[s];
 function record() { S.score[today()] = tally(today()); }
 function amend(s, id, on) {                            // a finished day was corrected: on is true, false, or null when removed
-  if (s >= today()) return; const x = S.score[s]; if (!x) { S.score[s] = tally(s); return; }
-  if (!x.r) { S.score[s] = tally(s); return; }
-  const i = x.r.findIndex(q => q[0] === id); if (on == null) { if (i >= 0) x.r.splice(i, 1); } else { const c = i >= 0 ? x.r.splice(i, 1)[0][1] : [...S.small, ...S.tasks].find(q => q.id === id)?.c ?? 0, z = x.r.findIndex(q => !q[2]); x.r.splice(on && z >= 0 ? z : x.r.length, 0, [id, c, on ? 1 : 0]); }
+  if (s >= today()) return; const x = S.score[s]; if (!x?.r) { S.score[s] = tally(s); return; }
+  const i = x.r.findIndex(q => q[0] === id); if (on == null) { if (i >= 0) x.r.splice(i, 1); } else { const c = i >= 0 ? x.r.splice(i, 1)[0][1] : byId([...S.small, ...S.tasks], id)?.c ?? 0, z = x.r.findIndex(q => !q[2]); x.r.splice(on && z >= 0 ? z : x.r.length, 0, [id, c, on ? 1 : 0]); }
   x.n = x.r.length; x.d = x.r.filter(q => q[2]).length;
 }
-const before = s => { const k = Object.keys(S.score).filter(q => q < s && S.score[q].n).sort().pop(); return k ? { s: k, p: pct(S.score[k]), name: k === shift(s, -1) ? (s === today() ? 'yesterday' : 'the day before') : say(k, { month: 'long', day: 'numeric' }) } : null; };
+const before = s => { const k = Object.keys(S.score).filter(q => q < s && S.score[q].n).sort().pop(); return k ? { s: k, p: pct(S.score[k]), name: k === shift(s, -1) ? (s === today() ? 'yesterday' : 'the day before') : say(k, LONG) } : null; };
 for (const s in S.ticks) if (s < today() && !S.score[s] && Object.keys(S.ticks[s]).length) S.score[s] = tally(s);
