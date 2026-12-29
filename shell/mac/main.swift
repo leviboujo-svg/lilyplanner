@@ -49,7 +49,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
         try? files.createDirectory(at: data.appendingPathComponent("backup"), withIntermediateDirectories: true)
         awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Study timer and reminders")
         // The installer closes a running copy with SIGTERM: leave properly, so the last change is saved.
-        signal(SIGTERM, SIG_IGN); term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main); term!.setEventHandler { NSApp.terminate(nil) }; term!.resume()
+        signal(SIGTERM, SIG_IGN); term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main); term!.setEventHandler { self.leave() }; term!.resume()
         UserDefaults.standard.register(defaults: ["WebContinuousSpellCheckingEnabled": true, "WebAutomaticQuoteSubstitutionEnabled": false, "WebAutomaticDashSubstitutionEnabled": false, "WebAutomaticTextReplacementEnabled": false, "WebAutomaticSpellingCorrectionEnabled": false])
         UNUserNotificationCenter.current().delegate = self
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -116,11 +116,13 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
     func applicationSupportsSecureRestorableState(_: NSApplication) -> Bool { true }
     func applicationDidResignActive(_: Notification) { Task { await backUp() } }
+    /// While macOS waits for the answer below, nothing else runs on the main queue if the question came from there. So ask from the run loop.
+    func leave() { NSApp.perform(#selector(NSApplication.terminate), with: nil, afterDelay: 0) }
     /// WebKit writes changes to disk up to half a second late, so go out of sight at once but wait for that before leaving.
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         remember(); win.orderOut(nil)
         Task { async let b: () = backUp(); try? await Task.sleep(nanoseconds: 700_000_000); await b; NSApp.reply(toApplicationShouldTerminate: true) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { exit(0) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3) { exit(0) }
         return .terminateLater
     }
 
@@ -152,7 +154,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
             Task { if (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true { try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: n, trigger: nil)) } }
         case "drag":
             guard let press else { break }
-            if press.clickCount < 2 { win.performDrag(with: press); break }
+            if press.clickCount < 2 { RunLoop.main.perform { if NSEvent.pressedMouseButtons & 1 == 1 { self.win.performDrag(with: press) } }; break }
             switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") { case "None": break; case "Minimize": win.miniaturize(nil); default: win.zoom(nil) }
         default: break
         }
@@ -205,7 +207,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
             var out: Any; do { out = try await web.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page) ?? "" } catch { out = "\(error)" }
             if let png = try? await web.takeSnapshot(configuration: nil).tiffRepresentation { try? NSBitmapImageRep(data: png)?.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: home + "/test.png")) }
             try? JSONSerialization.data(withJSONObject: out, options: [.fragmentsAllowed, .sortedKeys]).write(to: URL(fileURLWithPath: home + "/test.json"))
-            NSApp.terminate(nil)
+            leave()
         }
     }
 }

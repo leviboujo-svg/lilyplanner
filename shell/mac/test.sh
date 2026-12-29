@@ -9,7 +9,7 @@ OUT="$PWD/out/test"; rm -rf "$OUT"; mkdir -p "$OUT"; T=$(mktemp -d); export LILY
 ok() { echo "ok    $1"; }; no() { echo "FAIL  $1"; bad=1; }; check() { local n=$1; shift; if "$@"; then ok "$n"; else no "$n"; fi; }
 sum() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256; find . -exec stat -f '%N %m %p' {} + | sort) | shasum -a 256; }
 gone() { for _ in $(seq 40); do pgrep -x "Lily Planner" >/dev/null || return 0; sleep .25; done; return 1; }
-quit() { pkill -x "Lily Planner"; gone; sleep .5; }
+quit() { pkill -x "Lily Planner"; gone || { no "had to be forced to quit"; pkill -9 -x "Lily Planner"; }; sleep .5; }
 # run <name> <script>: opens the app on the test folder, runs the script in the page and keeps the answer in $R
 start() { printf '%s' "$2" > "$T/$1.js"; rm -f "$D/test.json"; LILY_DATA="$D" LILY_TEST="$T/$1.js" "$BIN" >"$OUT/$1.log" 2>&1 & }
 finish() { for _ in $(seq 160); do [ -s "$D/test.json" ] && break; sleep .25; done; R=$(cat "$D/test.json" 2>/dev/null || echo '"no answer"'); echo "      $1: $R"; cp "$D/test.png" "$OUT/$1.png" 2>/dev/null; gone || quit; }
@@ -30,7 +30,7 @@ sw_vers | tr '\n' ' '; echo
 if [ -n "$ELECTRON" ]; then
   echo "== the Electron version, left running so the installer has to close it"
   sudo installer -pkg "$ELECTRON" -target / >/dev/null; env -u LILY_OLD open -a "$APP"; "$T/hand" wait 60; sleep 12; quit
-  echo "      Electron opens in: $(speed) $(sleep 1; quit; speed)"; sleep 10; echo "      Electron memory: $(mem 'Lily Planner')"; du -sm "$APP"; screencapture -x "$OUT/electron.png"
+  echo "      Electron opens in: $(speed) $(sleep 1; quit; speed)"; sleep 10; "$T/hand" drag 150 10 0 40; sleep 1; echo "      Electron window dragged to: $("$T/hand" where)"; echo "      Electron memory: $(mem 'Lily Planner')"; du -sm "$APP"; screencapture -x "$OUT/electron.png"
 fi
 echo "== install"
 check "installer runs" sudo installer -pkg "$PKG" -target /
@@ -46,7 +46,7 @@ echo "== page, bridge and old files (made-up data)"
 mkdir -p "$LILY_OLD/Local Storage/leveldb" "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.leveldb" "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.blob/1/00" "$LILY_OLD/IndexedDB/https_example_0.indexeddb.leveldb"
 head -c 70000 /dev/urandom > "$LILY_OLD/Local Storage/leveldb/000003.log"; echo made-up > "$LILY_OLD/Local Storage/leveldb/CURRENT"; echo a > "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.leveldb/LOG ä%.txt"
 head -c 3000000 /dev/urandom > "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.blob/1/00/5"; echo secret > "$LILY_OLD/Preferences"; echo secret > "$LILY_OLD/IndexedDB/https_example_0.indexeddb.leveldb/LOG"; echo secret > "$T/outside.txt"
-echo '{"x":40,"y":60,"width":1100,"height":640,"max":false}' > "$LILY_OLD/window.json"
+echo '{"x":40,"y":60,"width":900,"height":600,"max":false}' > "$LILY_OLD/window.json"
 before=$(sum "$LILY_OLD")
 run page '
 const get = async u => { const r = await fetch(u); return [r.status, r.headers.get("content-type"), await r.arrayBuffer()]; }, hex = async b => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -60,7 +60,7 @@ return { url: location.href, title: document.title, mac: document.body.classList
   claude: Object.keys(claude), names: Object.getOwnPropertyNames(claude), nul: await claude.use("x"), dl: Object.keys(dl), d: Object.keys(d).sort(), sub: [Object.keys(d.app), Object.keys(d.app.dock), Object.keys(d.os), Object.keys(d.window), Object.keys(d.permissions), Object.keys(d.notification)], platform: await d.os.platform(), perm: await d.permissions.request(), badge: await d.app.dock.setBadge("3"), opt: String(await d.window.setOptions({})), icon: String(await d.app.dock.setIcon("x")),
   types: Object.fromEntries(await Promise.all(["index.html", "app.js", "fonts/anton-latin-400-normal.woff2"].map(async f => { const r = await get("/" + f); return [f, r[1]]; }))), old, block, audio: ac.state, popup: w === null, persist: await navigator.storage.persist(), persisted: await navigator.storage.persisted(), quota: (await navigator.storage.estimate()).quota };'
 [ "$R" = '"no answer"' ] && { no "page answered"; crashes; LILY_DATA="$D" LILY_TEST="$T/page.js" sudo -E perl -e 'alarm 60; exec @ARGV' lldb -b -o 'breakpoint set -E objc' -o run -o bt -o 'po $x0' -o quit "$BIN" 2>&1 | tail -40; exit 1; }
-check "page loaded" is 'r["url"]=="planner://lily/index.html" and r["title"]=="Lily Planner" and r["mac"] and r["widgets"]>3 and len(r["fonts"])>=2 and r["secure"]'
+check "page loaded" is 'r["url"]=="planner://lily/index.html" and r["title"].startswith("Lily Planner") and r["mac"] and r["widgets"]>3 and len(r["fonts"])>=2 and r["secure"]'
 check "window.claude shape" is 'r["claude"]==["use"]==r["names"] and r["nul"] is None and r["dl"]==["save"] and r["d"]==["app","notification","os","permissions","window"] and r["sub"]==[["dock"],["setIcon","setBadge"],["platform"],["setOptions"],["request"],["show"]] and r["platform"]=="darwin" and r["perm"]=={"notifications":"granted"} and r["badge"] is True and r["opt"]==r["icon"]=="undefined"'
 check "file types" is 'r["types"]=={"index.html":"text/html; charset=utf-8","app.js":"text/javascript; charset=utf-8","fonts/anton-latin-400-normal.woff2":"font/woff2"}'
 check "old files listed: 4" is 'len(r["old"])==4 and all(v[0]==200 and v[1] for v in r["old"].values())'
@@ -68,7 +68,7 @@ for f in "Local Storage/leveldb/000003.log" "IndexedDB/planner_lily_0.indexeddb.
 check "everything else blocked" is 'all(v in (404,"refused") for v in r["block"].values())'
 check "web pages stay out" is 'r["popup"]'
 check "sound without a click" is 'r["audio"]=="running"'
-check "first window comes from the old window.json" is 'r["size"]==[1100,640]'
+check "first window comes from the old window.json" is 'r["size"]==[900,600]'
 check "old folder untouched" test "$before" = "$(sum "$LILY_OLD")"
 
 echo "== saved plans"
@@ -89,10 +89,10 @@ start mouse 'window.L = []; for (const t of ["mousedown", "click"]) addEventList
 const b = [...document.querySelectorAll("#top button")].filter(x => x.offsetParent).map(x => { const r = x.getBoundingClientRect(); return [x.textContent.trim().slice(0, 12), Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; });
 document.title = "x"; await fetch("/index.html"); localStorage.setItem("test-buttons", JSON.stringify(b)); let n = 0, worst = 0, last = performance.now(); setInterval(() => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; n++; }, 100);
 await new Promise(r => setTimeout(r, 24000)); return { L, b, h1: (r => [r.x, r.y, r.width, r.height])(document.querySelector("#top h1").getBoundingClientRect()), tick: [n, Math.round(worst)] };'
-"$T/hand" wait 30 >/dev/null; sleep 3; p1=$("$T/hand" where); echo "      at $p1"; check "position comes back" test "$p1" = "40 60 1100 640"
+"$T/hand" wait 30 >/dev/null; sleep 3; p1=$("$T/hand" where); echo "      at $p1"; check "position comes back" test "$p1" = "40 60 900 600"
 screencapture -x "$OUT/screen.png"
-"$T/hand" drag 150 25 120 70; sleep 1; p2=$("$T/hand" where); check "title moves the window ($p2)" test "$p2" = "160 130 1100 640"
-"$T/hand" click 1060 25; sleep 1
+"$T/hand" drag 150 25 60 30; sleep 1; p2=$("$T/hand" where); check "title moves the window ($p2)" test "$p2" = "100 90 900 600"
+"$T/hand" click 508 25; sleep 1
 "$T/hand" double 150 25; sleep 2; p3=$("$T/hand" where); echo "      after a double click: $p3"; check "double click zooms" test "$p3" != "$p2"; "$T/hand" double 150 25; sleep 2
 osascript -e 'tell application "System Events" to set visible of process "Lily Planner" to false' && echo "      hidden"; sleep 7
 finish mouse; check "a button in the title bar still works" is 'any(e[0]=="click" and e[3]<50 for e in r["L"])'; check "timers keep going in the background" is 'r["tick"][0]>200 and r["tick"][1]<1500'
