@@ -4,9 +4,6 @@ import UniformTypeIdentifiers
 import UserNotifications
 import WebKit
 
-import Foundation
-func T(_ s: String) { fputs(String(format: "T %.0f ", Date().timeIntervalSince1970 * 1000) + s + "\n", stderr) }
-T("main")
 let env = ProcessInfo.processInfo.environment, files = FileManager.default
 let old = URL(fileURLWithPath: env["LILY_OLD"] ?? String(cString: getpwuid(getuid()).pointee.pw_dir) + "/Library/Application Support/Lily Planner")
 // macOS puts everything an app saves under its home folder, so tests only need a different home.
@@ -31,7 +28,7 @@ final class Files: NSObject, WKURLSchemeHandler {
         return path.split(separator: "/").contains("..") ? nil : try? Data(contentsOf: planner.appendingPathComponent(path))
     }
     func webView(_ web: WKWebView, start task: WKURLSchemeTask) {
-        T("asked " + task.request.url!.path); defer { T("answered") }; let url = task.request.url!, path = String(url.path(percentEncoded: false).dropFirst()), found = url.host == "lily" ? body(path) : nil
+        let url = task.request.url!, path = String(url.path(percentEncoded: false).dropFirst()), found = url.host == "lily" ? body(path) : nil
         let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "json": "application/json", "woff2": "font/woff2", "png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml"]
         let type = found == nil ? "text/plain" : path.hasPrefix("old/") && path != "old/list.json" ? nil : types[url.pathExtension]
         task.didReceive(HTTPURLResponse(url: url, statusCode: found == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type ?? "application/octet-stream", "Content-Length": String(found?.count ?? 9), "Cache-Control": "no-store"])!)
@@ -58,7 +55,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
         NSWindow.allowsAutomaticWindowTabbing = false
         NSApp.mainMenu = menus()
 
-        T("didLaunch"); let c = WKWebViewConfiguration()
+        let c = WKWebViewConfiguration()
         c.setURLSchemeHandler(Files(), forURLScheme: "planner")
         c.mediaTypesRequiringUserActionForPlayback = []
         c.preferences.tabFocusesLinks = true
@@ -79,8 +76,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
         win.contentView = web; win.delegate = self; place()
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { self.press = $0; return $0 }
         Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in Task { @MainActor in await self.backUp() } }
-        if env["ALPHA"] != nil { win.alphaValue = 0; win.orderFront(nil) }
-        T("load"); web.load(URLRequest(url: URL(string: "planner://lily/index.html")!))
+        web.load(URLRequest(url: URL(string: "planner://lily/index.html")!))
     }
     /// Switches off a WebKit setting that has no public name, if this macOS still has it.
     func off(_ o: NSObject, _ name: String) { if o.responds(to: Selector(("_set\(name):"))) { o.setValue(false, forKey: name.prefix(1).lowercased() + name.dropFirst()) } }
@@ -147,7 +143,6 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     // ---- what the page asks for (bridge.js) ----
     func userContentController(_: WKUserContentController, didReceive m: WKScriptMessage) async -> (Any?, String?) {
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.protocol == "planner", let a = m.body as? [String], a.count == 3 else { return (false, nil) }
-        if a[0] == "T" { T("js " + a[1]) }
         switch a[0] {
         case "save":
             let p = NSSavePanel(); p.directoryURL = files.urls(for: .documentDirectory, in: .userDomainMask).first; p.nameFieldStringValue = (a[1] as NSString).lastPathComponent
@@ -169,7 +164,9 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive _: UNNotificationResponse) async { front() }
 
     // ---- page ----
-    func webView(_: WKWebView, didFinish _: WKNavigation!) { T("didFinish"); if !win.isVisible || env["ALPHA"] != nil { win.alphaValue = 1; win.makeFirstResponder(web); front(); lights(); test() } }
+    /// The page has arrived and is about to be drawn, which is also when the Electron version showed its window.
+    func webView(_: WKWebView, didCommit _: WKNavigation!) { if !win.isVisible { win.makeFirstResponder(web); front(); lights() } }
+    func webView(_: WKWebView, didFinish _: WKNavigation!) { test() }
     func webViewWebContentProcessDidTerminate(_: WKWebView) { web.reload() }
     func webView(_: WKWebView, decidePolicyFor a: WKNavigationAction) async -> WKNavigationActionPolicy {
         let u = a.request.url!; if u.absoluteString.hasPrefix("planner://lily/") { return .allow }
