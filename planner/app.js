@@ -412,7 +412,7 @@ if (CSS.supports('hanging-punctuation', 'first')) {
     e.preventDefault(); s.busy = true; el.value = s.year && s.month && s.day ? `${s.year.padStart(4, '0')}-${pad(s.month)}-${pad(s.day)}` : ''; s.v = el.value; s.busy = false; show(el, s);
   }, true);
   // with "always show scroll bars" Safari's is wide and nearly black. Only then, because a styled one never hides
-  new ResizeObserver(() => { const l = $('#look'); if (l.offsetWidth - l.clientWidth > 4) l.classList.add('bar'); }).observe($('#look'));
+  new ResizeObserver(() => { const l = $('#look'); if (l.offsetWidth - l.clientWidth > 4) l.classList.add('oldbar'); }).observe($('#look'));
 }
 // Safari before 27 cannot style the list under a select, so there it gets one of ours.
 if (!CSS.supports('appearance', 'base-select')) {

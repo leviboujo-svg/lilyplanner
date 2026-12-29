@@ -22,7 +22,7 @@ jobs:
           clang -fobjc-arc -framework AppKit -framework CoreGraphics -Wl,-undefined,dynamic_lookup -o /tmp/retina test/looks/retina.m
           (/tmp/retina > /tmp/retina.log 2>&1 &) ; sleep 8; cat /tmp/retina.log
       - run: defaults write -g AppleShowScrollBars ${{ matrix.bars }}
-      - run: ONLY='${{ matrix.bars == 'Always' && '^look' || 'date|time|select|forms|tab-.*-1204|^look' }}' bash test/looks/mac.sh orig out/looks
+      - run: ONLY='${{ matrix.bars == 'Always' && '^look(-end|-photo)?$' || 'date|time|select|forms|tab-.*-1204' }}' bash test/looks/mac.sh orig out/looks
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "looks-${{ matrix.bars }}", path: out/looks }

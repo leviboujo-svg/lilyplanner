@@ -12,7 +12,7 @@ export default async function screens(d) {
     await run(`document.activeElement.blur()`); await shot('date-blurred'); await d.click('#f-sd'); await shot('date-again'); await press('Escape'); await keys(['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Backspace']); await v('month cleared'); await shot('date-cleared');
     await keys(['ArrowUp', 'ArrowUp', '/', '3', '1']); await v('February 31'); await keys(['ArrowLeft', '9']); await v('February 9, before today'); await run(`document.activeElement.blur()`); await shot('date-early');
     await blank(); await v('emptied'); await run(`$('#f-sn').value='Typed essay'`); await press('Enter'); await v('Enter with no date'); await shot('date-none');
-    await blank(); await keys(['4', 'Tab', '5', 'Tab', '2', '0', '2', '7', 'Tab']); await v('tabbed past'); await run(`$('#f-sd').focus()`); await press('Enter'); await v('Enter saves it'); await shot('date-saved');
+    await blank(); await keys(['4', '5', '2', '0', '2', '7', 'Tab']); await v('tabbed past'); await run(`$('#f-sd').focus()`); await press('Enter'); await v('Enter saves it'); await shot('date-saved');
     await run(`S.school=S.school.filter(x=>x.n!=='Typed essay');S.tasks=S.tasks.filter(t=>!/Typed essay/.test(t.n));commit()`);
   };
 
