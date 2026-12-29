@@ -1,0 +1,28 @@
+name: Mac dates
+on:
+  push: { branches: [mac-dates] }
+permissions:
+  contents: read
+concurrency: { group: mac-dates, cancel-in-progress: true }
+jobs:
+  looks:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15], bars: [Always] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: v1.0.2, path: orig }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --include=dev && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright
+      - run: cd orig && npm ci --include=dev
+      - run: node build.js
+      - run: |
+          clang -fobjc-arc -framework AppKit -framework CoreGraphics -Wl,-undefined,dynamic_lookup -o /tmp/retina test/looks/retina.m
+          (/tmp/retina > /tmp/retina.log 2>&1 &) ; sleep 8; cat /tmp/retina.log
+      - run: defaults write -g AppleShowScrollBars ${{ matrix.bars }}
+      - run: ONLY='${{ matrix.bars == 'Always' && '^look(-end|-photo)?$' || 'date|time|select|forms|tab-.*-1204' }}' bash test/looks/mac.sh orig out/looks
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "looks-${{ matrix.os }}", path: out/looks }
