@@ -1,7 +1,9 @@
 # Builds both installers and tries them on real computers. Start it from the Actions tab, or: gh workflow run build.yml
 # It does not publish anything. The finished files are attached to the run as "installers-mac" and "installers-windows".
 name: Build installers
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push: { branches: ["claude/**"] }   # so a cloud session can start it by pushing
 permissions:
   contents: read
 env:
