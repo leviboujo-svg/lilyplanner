@@ -79,7 +79,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
         web.load(URLRequest(url: URL(string: "planner://lily/index.html")!))
     }
     /// Switches off a WebKit setting that has no public name, if this macOS still has it.
-    func off(_ o: NSObject, _ name: String) { if o.responds(to: Selector(("_set\(name):"))) { o.setValue(false, forKey: "_" + name.prefix(1).lowercased() + name.dropFirst()) } }
+    func off(_ o: NSObject, _ name: String) { if o.responds(to: Selector(("_set\(name):"))) { o.setValue(false, forKey: name.prefix(1).lowercased() + name.dropFirst()) } }
 
     // ---- window ----
     /// window.json has the same shape as the Electron version's, measured from the top left of the main screen.
