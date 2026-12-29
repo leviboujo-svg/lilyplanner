@@ -47,10 +47,10 @@ const Bear = (() => {
   const tween = (ms, f) => new Promise(ok => { const id = token; moving++; if (safari) wake(); glide(ms, k => { if (id !== token) return moving--, ok(false), false; f(k); if (k === 1) { moving--; ok(true); } }); });
   const nothing = ms => new Promise(ok => { const id = token; setTimeout(() => ok(id === token), ms); });
   // the same for moves known from start to end, drawn in n steps (one for a straight line)
-  const plan = (ms, f, n = Math.ceil(ms / 16.7)) => { if (!safari) return tween(ms, f); trip = { f, ms, n, at: performance.now() }; wake(); return nothing(ms).then(ok => { if (ok) { here(); trip = null; wake(); } return ok; }); };
+  const plan = (ms, f, n = Math.ceil(ms / 16.7)) => { if (!safari) return tween(ms, f); const id = token; trip = { f, ms, n, at: performance.now() }; wake(); return nothing(ms).then(ok => { if (ok) { here(); trip = null; cancelAnimationFrame(raf); frame(); } return ok && id === token; }); };
   const squash = (ms, by) => plan(ms, k => { const s = Math.sin(k * Math.PI) * by; inner.style.transform = `scale(${1 + s},${1 - s})`; });
   const ride = () => { const off = perch ? perch.dx - x : 0; return to => { x = to; if (perch) perch.dx = x + off; }; };   // on a widget, he moves along it
-  const wait = ms => safari ? nothing(ms) : tween(ms, () => { }), pose = (...c) => { el.className = c.join(' '); }, ground = () => innerHeight - 6;
+  const wait = ms => safari ? nothing(ms) : tween(ms, () => { }), pose = (...c) => { el.className = c.join(' '); if (safari) wake(); }, ground = () => innerHeight - 6;
   function calm() { here(); trip = null; inner.style.transform = inner.style.transformOrigin = ''; lift = 0; free = false; el.classList.remove('back'); pose(); }
   async function walk(to, run) {
     const from = x, d = to - from; if (Math.abs(d) < 8) return true; pose('walk', run ? 'run' : '', d > 0 ? 'east' : 'west');
