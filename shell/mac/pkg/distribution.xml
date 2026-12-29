@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Lily Planner</title>
+    <options customize="never" require-scripts="false" rootVolumeOnly="true" hostArchitectures="arm64"/>
+    <volume-check><allowed-os-versions><os-version min="13.0"/></allowed-os-versions></volume-check>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="done.html" mime-type="text/html"/>
+    <choices-outline><line choice="default"><line choice="com.lilyplanner.app.pkg"/></line></choices-outline>
+    <choice id="default"/>
+    <choice id="com.lilyplanner.app.pkg" visible="false"><pkg-ref id="com.lilyplanner.app.pkg"/></choice>
+    <pkg-ref id="com.lilyplanner.app.pkg" version="VERSION" onConclusion="none">planner.pkg</pkg-ref>
+</installer-gui-script>
