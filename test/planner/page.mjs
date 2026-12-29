@@ -6,7 +6,8 @@ function control({ start, state, claude, full }) {           // runs inside the 
   Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   window.Date = class extends real.Date { constructor(...a) { a.length ? super(...a) : super(now); } static now() { return now; } }; performance.now = () => now - zero;
   const job = (f, ms, every, args) => { jobs.set(ids, { f, at: now + Math.max(0, +ms || 0), every, args }); return ids++; }, stop = id => { jobs.delete(id); };
-  window.setTimeout = (f, ms, ...a) => job(f, ms, 0, a); window.setInterval = (f, ms, ...a) => job(f, ms, ms, a); window.requestAnimationFrame = f => job(f, 16, 0); window.clearTimeout = window.clearInterval = window.cancelAnimationFrame = stop;
+  window.setTimeout = (f, ms, ...a) => job(f, ms, 0, a); window.setInterval = (f, ms, ...a) => job(f, ms, ms, a); window.requestAnimationFrame = f => job(f, 16 - (now - zero) % 16, 0);   // everyone shares the same frames, as on a screen
+  window.clearTimeout = window.clearInterval = window.cancelAnimationFrame = stop;
   const breathe = () => new Promise(ok => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); });
   const turn = async () => { for (const [id, j] of [...jobs].filter(([, j]) => j.at <= now).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])) { if (!jobs.has(id)) continue; if (j.every) j.at = now + j.every; else jobs.delete(id); try { j.args ? j.f(...j.args) : j.f(now - zero); } catch (e) { note('error', String(e)); } await breathe(); } };
   // short spans run timer by timer, long ones in steps of two seconds
@@ -31,6 +32,8 @@ export function person(browser, files, sharp) {                 // someone using
   const notes = [], contexts = []; let page;
   const at = sel => page.locator(sel).first(), pause = () => page.evaluate(() => lab.settle());
   const centre = async sel => { await at(sel).evaluate(el => el.scrollIntoView({ block: 'nearest' })); const b = await at(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const frames = n => page.evaluate(async n => { for (; n--;) { await lab.run(16); await new Promise(ok => lab.real.raf(ok)); } }, n);   // the browser settles its scrolling once per real frame
+  const evenOut = () => page.evaluate(() => { const s = document.querySelector('#scroll'); s.scrollTop = Math.floor(s.scrollTop / 50) * 50; });   // where a page scrolls to its very end varies by a pixel or two between runs
   const me = {
     notes, get page() { return page; }, close: () => Promise.all(contexts.map(c => c.close())),
     async open(state, { now = NOW, size = [1204, 650], claude = 'windows', full = false } = {}) {
@@ -47,8 +50,8 @@ export function person(browser, files, sharp) {                 // someone using
     submit: form => at(`[data-form=${form}]`).evaluate(f => f.requestSubmit()), file: async (sel, name, mimeType, body) => { await at(sel).setInputFiles({ name, mimeType, buffer: Buffer.from(body) }); await page.waitForTimeout(120); await pause(); },
     async press(sel, { hold } = {}) { const [x, y] = await centre(sel); await page.mouse.move(x, y); await page.mouse.down(); if (!hold) await page.mouse.up(); },
     async drag(sel, dx, dy, { undo, quick, slow } = {}) {
-      const [x, y] = await centre(sel), n = quick ? 5 : slow ? 40 : 16; await page.mouse.move(x, y); await page.mouse.down();
-      for (let i = 1; i <= n; i++) { await page.mouse.move(x + dx * i / n, y + dy * i / n); await page.evaluate(() => lab.run(16)); } if (!quick) await page.evaluate(() => lab.run(400)); await me.snap('holding ' + sel); if (undo) await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(5);
+      await evenOut(); const [x, y] = await centre(sel), n = quick ? 5 : slow ? 40 : 16; await page.mouse.move(x, y); await page.mouse.down();
+      for (let i = 1; i <= n; i++) { await page.mouse.move(x + dx * i / n, y + dy * i / n); await frames(1); } if (!quick) await frames(25); await evenOut(); await me.snap('holding ' + sel); if (undo) await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(5); await evenOut();
     },
     touch: (sel, wait, moves) => at(sel).evaluate(async (el, [wait, moves]) => { const r = el.getBoundingClientRect(), x = r.left + (el.id ? 6 : r.width / 2), y = r.top + (el.id ? r.height - 6 : r.height / 2), fire = (type, dx = 0, dy = 0) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x + dx, clientY: y + dy })); fire('pointerdown'); await lab.run(wait); for (const [dx, dy] of moves) for (let i = 1; i < 9; i++) { fire('pointermove', dx * i / 8, dy * i / 8); await lab.run(16); } await lab.run(200); fire('pointerup', ...(moves.at(-1) || [])); }, [wait, moves]),
     poke: () => page.evaluate(() => { const b = document.querySelector('#teddy button'); for (const [t, w] of [['pointerdown', b], ['pointerup', window]]) w.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: 300, clientY: 500 })); }),

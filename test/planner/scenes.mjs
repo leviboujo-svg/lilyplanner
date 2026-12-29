@@ -55,7 +55,7 @@ export const scenes = {
   async answers(p) {
     await p.open(plans); const go = (name, before = '') => p.value(name, ([qs, before]) => { eval(before); return qs.map(q => [q, Coach.reply(q)]); }, [questions, before]);
     await go('today'); await go('again, different wording'); await go('another day', 'cur = shift(cur, 1)'); await go('rest day', 'cur = "2027-03-21"'); await go('low energy', 'cur = today(); S.energy[cur] = "low"'); await go('great energy', 'S.energy[cur] = "great"; S.study.days[cur] = 4000');
-    await go('nothing planned', 'S = start(); S.dates = []; S.routine = []; S.goals = []; S.small = []'); await go('fresh', 'S = start(); S.score = { "2027-03-16": { d: 1, n: 1 } }; S.ticks[today()] = { s1: 1, s2: 1, s4: 1 }'); await go('mid event', 'S.routine.push({ id: "k", d: 3, n: "Class", t: 610, m: 60 })'); await go('soon', 'S.routine.pop(); S.routine.push({ id: "k", d: 3, n: "Class", t: 640, m: 60 }); S.tests.lift.push({ d: "", v: 200 }); S.tests.rush.push({ d: "", v: 50 }); S.tests.drag.push({ d: "", v: 22 }); S.tests.shuttle.push({ d: "", v: 300 })');
+    await go('nothing planned', 'S = start(); S.dates = []; S.routine = []; S.goals = []; S.small = []'); await go('fresh', 'S = start(); S.score = { "2027-03-16": { d: 1, n: 1 } }; S.ticks[today()] = { s1: 1, s2: 1, s4: 1 }'); await go('mid event', 'S.routine.push({ id: "k", d: 3, n: "Class", t: 610, m: 60 }); S.tasks.push({ id: "w", n: "Fix the watches", d: today(), done: false })'); await go('soon', 'S.routine.pop(); S.routine.push({ id: "k", d: 3, n: "Class", t: 640, m: 60 }); S.tests.lift.push({ d: "", v: 200 }); S.tests.rush.push({ d: "", v: 50 }); S.tests.drag.push({ d: "", v: 22 }); S.tests.shuttle.push({ d: "", v: 300 })');
   },
 
   async month(p) {

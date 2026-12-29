@@ -14,9 +14,10 @@ const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y
 const shift = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return iso(d); };
 const gap = (a, b) => Math.round((day(b) - day(a)) / 864e5);
 const today = () => iso(new Date()), minutes = d => d.getHours() * 60 + d.getMinutes(), nowMin = () => minutes(new Date());
-const say = (s, o) => day(s).toLocaleDateString('en-CA', o || { weekday: 'long', ...LONG });
 const SHORT = { month: 'short', day: 'numeric' }, LONG = { month: 'long', day: 'numeric' };
+const say = (s, o = { weekday: 'long', ...LONG }) => day(s).toLocaleDateString('en-CA', o);
 const sunday = s => shift(s, -day(s).getDay()), week = s => times(7, i => shift(s, i)), dates = s => `${say(s, SHORT)} to ${say(shift(s, 6), SHORT)}`, monthLength = d => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+const capital = s => s[0].toUpperCase() + s.slice(1);
 const clock = m => `${(m / 60 | 0) % 12 || 12}:${pad(m % 60)}${m < 720 || m >= 1440 ? ' am' : ' pm'}`;
 const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }, hhmm = m => `${pad(m / 60 | 0)}:${pad(m % 60)}`;
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

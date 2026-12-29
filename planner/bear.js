@@ -110,14 +110,14 @@ const Bear = (() => {
   const wake = () => { if (on && !raf) raf = requestAnimationFrame(frame); };
   addEventListener('resize', wake);
   function frame() {
-    raf = 0; if (!on) return;
+    if (!on) return void (raf = 0);
     if (!free && !held) {
       if (perch) { const r = perch.el.isConnected && perch.el.getBoundingClientRect(); if (!r || r.top < 70 || r.top > innerHeight - 20) { act(() => leap(inside(x), null)); perch = null; free = true; } else { perch.dx = clamp(perch.dx, 30, r.width - 30); x = r.left + perch.dx; y = r.top + 5; } }
       else { y = ground(); x = inside(x); }
     }
     el.style.transform = `translate(${x - W / 2}px,${y - lift - H}px)`; el.style.setProperty('--sh', free || held ? 0 : 1 - lift / 90); el.style.setProperty('--ly', lift + 'px');
     if (bub.classList.contains('up')) { if (performance.now() > hushAt) bub.classList.remove('up'); const w = bub.offsetWidth, h = bub.offsetHeight, bx = clamp(x - w / 2, 10, innerWidth - w - 10); bub.style.transform = `translate(${bx}px,${Math.max(8, y - lift - H - h - 8)}px)`; bub.style.setProperty('--tip', clamp(x - bx, 22, w - 22) + 'px'); }
-    if (busy || held || free || perch || !Scene.still() || bub.classList.contains('up')) wake();   // with animations off he stands still, and there is nothing to draw
+    raf = 0; if (busy || held || free || perch || !Scene.still() || bub.classList.contains('up')) wake();   // with animations off he stands still, and there is nothing to draw
   }
   function grab(e) {                                    // pick him up and put him anywhere; he drops back down
     if (e.button) return; e.preventDefault(); const sx = e.clientX, sy = e.clientY, ox = x - sx, oy = y - sy; let moved = false;

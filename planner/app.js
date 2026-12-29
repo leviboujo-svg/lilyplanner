@@ -1,5 +1,6 @@
 // Screens, widgets, dragging and resizing, tabs, looks, and the desktop app hooks.
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const listen = (type, f, first) => document.addEventListener(type, f, first);
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const svg = p => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${p}"/></svg>`;
 const I = { x: svg('M5 5l10 10M15 5L5 15'), l: svg('M12.500 4L6.500 10l6 6'), r: svg('M7.500 4l6 6-6 6'), p: svg('M10 3.500v13M3.500 10h13'), v: svg('M3.500 10.500l4.500 4.500 9-10') };
@@ -55,7 +56,7 @@ const W = {
     else if (cur > today()) line = `${x.n} things lined up.`;
     else if (!b) line = cur === today() ? 'This is the score to beat tomorrow.' : '';
     else if (p > b.p) line = `Ahead of ${b.name}'s ${b.p}%`;
-    else if (cur < today()) line = `${b.name[0].toUpperCase() + b.name.slice(1)} was ${b.p}%`;
+    else if (cur < today()) line = `${capital(b.name)} was ${b.p}%`;
     else if (p === 100) line = `Perfect again, same as ${b.name}`;
     else { let k = 1; while (x.d + k < x.n && pct({ d: x.d + k, n: x.n }) <= b.p) k++; line = `${k} more to ${b.p === 100 ? 'match' : 'beat'} ${b.name}'s ${b.p}%`; }
     return `<div id="score"><div class="big1"><div class="ring ${p === 100 ? 'full' : ''}" role="img" aria-label="${p == null ? 'No score' : `${p} percent done`}"><svg viewBox="0 0 120 120"></svg><div class="pc"><b><span>${p ?? 0}</span><small>%</small></b><i>${x?.n ? `${x.d} of ${x.n}` : ''}</i></div></div><div class="say"><p>${line}</p>${best ? `<span class="mut">Best day: ${pct(S.score[best])}%, ${say(best, SHORT)}</span>` : ''}</div></div>
@@ -270,8 +271,8 @@ $('#scroll').addEventListener('pointerdown', e => {
   if (!now && t.closest('input,textarea,select,label')) return; if (now) e.preventDefault(); hold(e, el, z ? z.dataset.e : null, !now);
 });
 let emptyHeld = false;
-document.addEventListener('click', e => { if (emptyHeld) { emptyHeld = false; return; } if (arranging && !e.target.closest('.w,#top,#look,#teddy')) jiggle(false); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && arranging) jiggle(false); });
+listen('click', e => { if (emptyHeld) { emptyHeld = false; return; } if (arranging && !e.target.closest('.w,#top,#look,#teddy')) jiggle(false); });
+listen('keydown', e => { if (e.key === 'Escape' && arranging) jiggle(false); });
 board.addEventListener('contextmenu', e => { if (arranging) e.preventDefault(); });
 board.addEventListener('keydown', e => {
   const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], p = m && e.target.closest('.pin,.size'); if (!p) return; e.preventDefault();
@@ -286,6 +287,7 @@ const drop = (key, id) => { S[key] = S[key].filter(x => x.id !== id); }, droppin
 function moveMonth(m, n) { const d = day(m); return iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); }
 function slid(n, fn) { slide = n > 0 ? 'in-r' : n < 0 ? 'in-l' : 'in-z'; fn(); slide = ''; }
 const goTo = d => { cur = d; left = scoreAt = 0; all(); }, mark = (d, id) => { const k = S.ticks[d] ||= {}; if (k[id]) delete k[id]; else k[id] = Date.now(); return !!k[id]; };   // a habit, ticked or not
+const relook = () => { save(); lamps(); lookPanel(); };
 const ACT = {
   task(d, b) { const t = byId(S.tasks, d.id); t.done = !t.done; t.at = Date.now(); amend(t.d, t.id, t.done); if (t.done) burst(b); flash(t.done ? t.id : null, () => commit()); const L = tasksOn(t.d); if (t.done && t.d === today() && L.every(x => x.done)) setTimeout(Scene.fireworks, 420, 'All done for today'); },
   deltask(d) { const t = byId(S.tasks, d.id); drop('tasks', d.id); amend(t.d, t.id, null); commit(); }, day(d) { goTo(shift(cur, +d.n)); }, now() { goTo(today()); }, sday(d) { goTo(d.d); }, sweek(d) { slid(+d.n, () => { scoreAt += +d.n; draw('score'); }); },
@@ -307,19 +309,18 @@ const ACT = {
   delvis(d) { S.vision = S.vision.filter(v => v !== d.id); Pics.del(d.id); commit('vision'); },
   async copy() { try { await navigator.clipboard.writeText(JSON.stringify(S)); toast('Backup text copied'); } catch { toast('Copying was blocked. Try again.'); } },
   async savefile() { try { await caps.downloads.save({ filename: `lily-planner-${today()}.json`, data: JSON.stringify(S) }); } catch { toast('The backup was not saved.'); } },
-  bg(d) { S.look.bg = d.v; save(); paint(); lookPanel(); }, lights(d) { S.look.lights = d.v; save(); lamps(); lookPanel(); },
-  motion() { S.look.motion = S.look.motion === false; save(); Bear.set(false); lamps(); lookPanel(); },
-  bear() { S.look.bear = S.look.bear === false; save(); lamps(); lookPanel(); },
+  bg(d) { S.look.bg = d.v; save(); paint(); lookPanel(); }, lights(d) { S.look.lights = d.v; relook(); },
+  motion() { S.look.motion = S.look.motion === false; Bear.set(false); relook(); }, bear() { S.look.bear = S.look.bear === false; relook(); },
   layout() { S.grid[S.tab] = {}; delete S.layout?.[S.tab]; save(); show(S.tab); lookPanel(); toast('Widgets are back where they started'); },
   async remind() { if (!S.remind) { const p = await desk?.permissions.request(['notifications']).catch(() => null); if (p?.notifications !== 'granted') { toast('Notifications are off for this app.'); return; } } S.remind = !S.remind; save(); lookPanel(); }, more(d, b) { more.has(d.k) ? more.delete(d.k) : more.add(d.k); draw(d.w); $(`[data-more="${d.k}"] input`)?.focus({ preventScroll: true }); }, arrange() { openLook(false); jiggle(true); }, done() { jiggle(false); }, party() { openLook(false); Scene.fireworks('Just because'); }
 };
 const burst = b => { const r = b.getBoundingClientRect(); Scene.sparkle(r.left + r.width / 2, r.top + r.height / 2); };
-document.addEventListener('click', e => {
+listen('click', e => {
   const t = e.target.closest('[data-tab]'); if (t) return go(t.dataset.tab);
   const b = e.target.closest('[data-act]'); if (b) return void ACT[b.dataset.act](b.dataset, b);
   const shut = $('#look').classList.contains('shut'); if (e.target.closest('#lookb')) openLook(shut); else if (!shut && !e.target.closest('#look')) openLook(false);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#look').classList.contains('shut')) { openLook(false); $('#lookb').focus(); } });
+listen('keydown', e => { if (e.key === 'Escape' && !$('#look').classList.contains('shut')) { openLook(false); $('#lookb').focus(); } });
 
 Object.assign(ACT, Study.ACT);
 const put = (key, x, ...redraw) => { S[key].push({ id: uid(), ...x }); commit(...redraw); };
@@ -331,7 +332,7 @@ const FORM = {
   routine(f) { put('routine', { n: f.n, d: +f.d, t: mins(f.t), m: 60 }); }, goal(f) { put('goals', { n: f.n, s: [] }, 'goals'); }, step(f, el) { byId(S.goals, el.dataset.g).s.push({ id: uid(), n: f.n, done: false }); commit('goals'); },
   check(f, el) { if (!f.a && !f.b && !f.c) { toast('Write a line or two first.'); return false; } S.checks[el.dataset.d] = f; commit('check'); toast('Check-in saved'); }, paste(f) { return restore(f.t); }
 };
-document.addEventListener('submit', e => {
+listen('submit', e => {
   e.preventDefault(); const el = e.target, k = el.dataset.form; if (!k) return; const f = Object.fromEntries([...new FormData(el)].map(([a, b]) => [a, b.trim()])); if ('n' in f && !f.n) return;
   const first = $('input:not([type=date],[type=time]),textarea', el), id = first?.id, vals = $$('input:not([type=time]),textarea', el).map(i => [i, i.value]); vals.forEach(([i]) => i.value = '');
   if (el.dataset.more) more.delete(el.dataset.more);
@@ -339,7 +340,7 @@ document.addEventListener('submit', e => {
   document.getElementById(id)?.focus({ preventScroll: true });
 });
 function restore(text) { try { const s = JSON.parse(text); if (s.v !== 1 || !Array.isArray(s.tasks)) throw 0; const pics = S.vision; S = mend(s); S.vision = pics; record(); save(); paint(); lamps(); show('goals'); blob(); toast('Backup restored'); } catch { toast('That does not look like a planner backup.'); return false; } }
-document.addEventListener('change', async e => {
+listen('change', async e => {
   const i = e.target, k = i.dataset.ch, id = i.dataset.id; if (i.id === 'f-tk') $('#f-tv').placeholder = { lift: 'Like 3:45', shuttle: 'Like 5:40', rush: 'Seconds', drag: 'Metres' }[i.value]; if (!k) return;
   if (k === 'rtime') { if (i.value) { byId(S.routine, id).t = mins(i.value); commit('cal'); } return; }
   if (k === 'hname') { const g = byId(S.small, id); g.n = i.value.trim() || g.n; if (!i.value.trim()) i.value = g.n; save(); return; }
@@ -352,7 +353,7 @@ document.addEventListener('change', async e => {
     if (k === 'photo') { await Pics.put('bg', await Scene.shrink(files[0], 2400, .88)); S.look.bg = 'photo'; save(); await paint(); lookPanel(); }
   } catch { toast(k === 'ics' ? 'That file could not be read.' : 'That picture could not be used. Try a JPG or PNG.'); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'glass') { S.look.glass = +e.target.value; lamps(); save(); } });
+listen('input', e => { if (e.target.id === 'glass') { S.look.glass = +e.target.value; lamps(); save(); } });
 
 /* ---- date and time pickers, in the planner's own style. Typing into the field still works. ---- */
 let pick = null;
@@ -377,10 +378,10 @@ function picked(p) {
   const t = mins(el.value || '12:00'); let h = t / 60 | 0, q = t % 60; const v = +p.slice(1); if (p[0] === 'h') h = v + (h >= 12 ? 12 : 0); if (p[0] === 'm') q = v; if (p[0] === 'a') h = h % 12 + v * 12; put(hhmm(h * 60 + q)); fillPick(); $(`#pick [data-p="${p}"]`)?.focus();
   say('change'); if (!el.isConnected) unpick();
 }
-document.addEventListener('pointerdown', e => { if (pick && !e.target.closest('#pick') && e.target !== pick.el) unpick(); }, true);
-document.addEventListener('click', e => { const p = e.target.closest('#pick [data-p]'); if (p) { e.stopPropagation(); return picked(p.dataset.p); } if (e.target.closest('#pick')) return e.stopPropagation(); const i = e.target.closest('input[type=date],input[type=time]'); if (i && !arranging) picker(i); }, true);
-document.addEventListener('keydown', e => { const i = e.target.matches?.('input[type=date],input[type=time]') && e.target; if (pick && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); return unpick(true); } if (i && (e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); picker(i); $('#pick .on, #pick button')?.focus(); } else if (pick && e.key === 'Tab' && !e.target.closest('#pick')) unpick(); }, true);
-document.addEventListener('submit', () => unpick(), true); document.addEventListener('scroll', e => { if (pick && !e.target.closest?.('#pick')) unpick(); }, true); addEventListener('resize', () => unpick());
+listen('pointerdown', e => { if (pick && !e.target.closest('#pick') && e.target !== pick.el) unpick(); }, true);
+listen('click', e => { const p = e.target.closest('#pick [data-p]'); if (p) { e.stopPropagation(); return picked(p.dataset.p); } if (e.target.closest('#pick')) return e.stopPropagation(); const i = e.target.closest('input[type=date],input[type=time]'); if (i && !arranging) picker(i); }, true);
+listen('keydown', e => { const i = e.target.matches?.('input[type=date],input[type=time]') && e.target; if (pick && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); return unpick(true); } if (i && (e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); picker(i); $('#pick .on, #pick button')?.focus(); } else if (pick && e.key === 'Tab' && !e.target.closest('#pick')) unpick(); }, true);
+listen('submit', () => unpick(), true); listen('scroll', e => { if (pick && !e.target.closest?.('#pick')) unpick(); }, true); addEventListener('resize', () => unpick());
 
 /* ---- looks ---- */
 let painted = 0;
