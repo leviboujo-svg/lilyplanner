@@ -11,7 +11,7 @@ sum() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256; f
 gone() { for _ in $(seq 40); do pgrep -x "Lily Planner" >/dev/null || return 0; sleep .25; done; return 1; }
 quit() { pkill -x "Lily Planner"; gone || { no "had to be forced to quit"; pkill -9 -x "Lily Planner"; }; sleep .5; }
 # run <name> <script>: opens the app on the test folder, runs the script in the page and keeps the answer in $R
-start() { printf '%s' "$2" > "$T/$1.js"; rm -f "$D/test.json"; LILY_DATA="$D" LILY_TEST="$T/$1.js" "$BIN" >"$OUT/$1.log" 2>&1 & }
+start() { python3 -c "import time;print('      starts at %.0f' % (time.time()*1000))"; printf '%s' "$2" > "$T/$1.js"; rm -f "$D/test.json"; LILY_DATA="$D" LILY_TEST="$T/$1.js" "$BIN" >"$OUT/$1.log" 2>&1 & }
 finish() { for _ in $(seq 160); do [ -s "$D/test.json" ] && break; sleep .25; done; R=$(cat "$D/test.json" 2>/dev/null || echo '"no answer"'); echo "      $1: $R"; cp "$D/test.png" "$OUT/$1.png" 2>/dev/null; gone || quit; }
 run() { start "$1" "$2"; finish "$1"; }
 is() { python3 -c 'import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if eval(sys.argv[2]) else 1)' "$R" "$1" 2>/dev/null; }
@@ -71,6 +71,7 @@ check "sound without a click" is 'r["audio"]=="running"'
 check "first window comes from the old window.json" is 'r["size"]==[900,600]'
 check "old folder untouched" test "$before" = "$(sum "$LILY_OLD")"
 
+run timing 'const n = performance.getEntriesByType("navigation")[0], t0 = performance.timeOrigin, p = performance.getEntriesByType("paint").map(x => [x.name, x.startTime]); return { origin: t0, dom: n.domInteractive, dcl: n.domContentLoadedEventEnd, load: n.loadEventEnd, now: performance.now(), p, res: performance.getEntriesByType("resource").map(r => [r.name.split("/").pop(), Math.round(r.startTime), Math.round(r.responseEnd)]) };'
 echo "== saved plans"
 ASK='const p = await Pics.get("vtest"); return { mark: S.testMark, pic: p?.length };'
 run restart "$ASK"; check "survives a restart" is 'r=={"mark":"one","pic":400026}'
