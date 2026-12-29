@@ -1,0 +1,27 @@
+// Tiny deliberate changes to the old planner: [scene that should notice, file, text, replacement]. The comparison must catch every one.
+export const changes = [
+  ['fresh', 'app.js', "duration: 620, delay: i * 45", "duration: 620, delay: i * 46"],
+  ['today', 'app.js', "slices(scoreOn(s)), 16.5, 7)", "slices(scoreOn(s)), 16.5, 7.4)"],
+  ['today', 'app.js', "1 - (1 - k) ** 4", "1 - (1 - k) ** 5"],
+  ['drag', 'app.js', "feel = [.44, .82]", "feel = [.45, .82]"],
+  ['drag', 'app.js', "rush > 900 ? 170", "rush > 100 ? 170"],
+  ['stack', 'app.js', "() => begin(), 430)", "() => begin(), 700)"],
+  ['look', 'app.js', "duration: 900, easing: 'ease-out'", "duration: 950, easing: 'ease-out'"],
+  ['pickers', 'app.js', "below ? r.bottom + 7 :", "below ? r.bottom + 8 :"],
+  ['hours', 'app.js', "b.t - n <= 10", "b.t - n <= 9"],
+  ['web', 'app.js', "s === 'cancelled' || s === 'opened'", "s === 'opened'"],
+  ['goals', 'app.js', "900, .85", "900, .84"],
+  ['today', 'data.js', "at = b + 15", "at = b + 20"],
+  ['logic', 'data.js', "Math.max(15, Math.min(len, 1440))", "Math.max(10, Math.min(len, 1440))"],
+  ['logic', 'data.js', "/water/i.test(g.n)", "/water/.test(g.n)"],
+  ['rooms', 'data.js', "** 3; }, 0) ** (1 / 3)", "** 2; }, 0) ** (1 / 2)"],
+  ['answers', 'coach.js', "(ing|ed|es|s)$", "(ing|ed|s)$"],
+  ['answers', 'coach.js', "call or text 9-8-8, any time.", "call or text 9-8-8 any time."],
+  ['study', 'study.js', "[523, 659, 784]", "[523, 660, 784]"],
+  ['study', 'study.js', "7000)", "7300)"],
+  ['away', 'study.js', "> 300000", "> 3000000"],
+  ['flowers', 'flowers.js', "len: 94, wid: 9.5", "len: 94, wid: 9.6"],
+  ['flowers', 'scene.js', "len * .016", "len * .017"],
+  ['done', 'scene.js', ".972 + .045", ".972 + .046"],
+  ['bear', 'bear.js', "SPEED = 58", "SPEED = 59"]
+];
