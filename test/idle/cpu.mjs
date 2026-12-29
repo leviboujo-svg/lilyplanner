@@ -1,0 +1,25 @@
+// node hl.mjs folder port trace|secs tab variants... : headless Edge only, never a window
+import { spawn, execFileSync } from 'node:child_process'; import fs from 'node:fs'; import http from 'node:http';
+const [, , folder, port, secs, tab, ...want] = process.argv, wait = ms => new Promise(r => setTimeout(r, ms)), prof = `${import.meta.dirname}/h${port}`;
+fs.rmSync(prof, { recursive: true, force: true });
+const T = { js: 'text/javascript', html: 'text/html; charset=utf-8', woff2: 'font/woff2' };
+const srv = http.createServer((q, r) => { const f = folder + q.url.split('?')[0]; if (!fs.existsSync(f) || f.endsWith('/')) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream' }).end(fs.readFileSync(f)); }).listen(+port + 1000);
+const app = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--window-size=1264,761', '--no-first-run', '--mute-audio', 'about:blank'], { stdio: 'ignore', windowsHide: true });
+let t; for (let i = 0; i < 60 && !t; i++) { await wait(300); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch { } }
+const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r); let id = 0; const w = new Map(), evs = []; ws.onmessage = e => { const m = JSON.parse(e.data); if (m.method === 'Tracing.dataCollected') evs.push(...m.params.value); else if (m.method === 'Tracing.tracingComplete') w.get('done')(); else w.get(m.id)?.(m.result ?? m); };
+const cdp = (method, params = {}) => new Promise(r => { w.set(++id, r); ws.send(JSON.stringify({ id, method, params })); }), ev = async x => { const r = await cdp('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) console.log(JSON.stringify(r.exceptionDetails).slice(0, 300)); return r.result?.value; };
+const cpu = () => { const o = {}; for (const l of execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | ?{ $_.CommandLine -like '*h${port}*' -or $_.ParentProcessId -eq ${app.pid} } | %{ $t='browser'; if($_.CommandLine -match '--type=([\\w-]+)'){$t=$matches[1]}; "$($_.ProcessId) $t $(($_.KernelModeTime+$_.UserModeTime)/1e4)" }`], { windowsHide: true }).toString().trim().split('\n')) { const [p, k, v] = l.trim().split(' '); o[p] = [k, +v]; } return o; };
+const V = JSON.parse(fs.readFileSync(import.meta.dirname + '/variants.json'));
+await cdp('Performance.enable'); await cdp('Page.navigate', { url: `http://127.0.0.1:${+port + 1000}/index.html` }); await wait(6000);
+console.log('fps', await ev(`new Promise(r=>{let n=0,t0=performance.now();const f=t=>{n++;t-t0>2000?r((n/2).toFixed(0)+' '+innerWidth+'x'+innerHeight):requestAnimationFrame(f)};requestAnimationFrame(f)})`));
+await ev(`document.querySelector('[data-tab=${tab}]').click()`); await wait(2000);
+for (const v of want.length ? want : Object.keys(V)) {
+  await ev(`document.querySelector('#exp')?.remove();document.head.append(Object.assign(document.createElement('style'),{id:'exp',textContent:${JSON.stringify(V[v].css || '')}}));{let s=7;Math.random=()=>(s=s*16807%2147483647)/2147483647};Bear.set(false);Bear.set(true);${V[v].js || ''}`); await wait(2500);
+  if (secs === 'trace') { evs.length = 0; await cdp('Tracing.start', { categories: 'viz,viz.quads,cc', transferMode: 'ReportEvents' }); await wait(3000); const d = new Promise(r => w.set('done', r)); await cdp('Tracing.end'); await d;
+    const c = {}, m = {}; for (const e of evs) { if (/DrawRenderPass$/.test(e.name) && e.args.NumberOfQuads != null) { const k = 'pass ' + e.args.id; (c[k] ||= [0, 0, 0]); c[k][0]++; c[k][1] += e.tdur || e.dur || 0; c[k][2] = e.args.NumberOfQuads; } if (e.args?.root_damage_rect) m[e.args.root_damage_rect.replace(/\d+/g, x => Math.round(x / 80) * 80)] = (m[e.args.root_damage_rect.replace(/\d+/g, x => Math.round(x / 80) * 80)] || 0) + 1; }
+    console.log('==', v, '\n ', Object.entries(c).map(([k, x]) => `${k} (${x[2]} quads) x${x[0]} ${(x[1] / x[0]).toFixed(0)}us`).join('; '), '\n  damage', Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x.join(' x')).join('; ')); continue; }
+  const q = async () => Object.fromEntries((await cdp('Performance.getMetrics')).metrics.map(x => [x.name, x.value])), m0 = await q(), t0 = Date.now(), a = cpu(); await wait(secs * 1000); const b = cpu(), dt = Date.now() - t0, m1 = await q(), s = {};
+  for (const p in b) if (a[p]) s[b[p][0]] = (s[b[p][0]] || 0) + (b[p][1] - a[p][1]) / dt * 100;
+  console.log(tab.padEnd(6), v.padEnd(16), 'total', Object.values(s).reduce((x, y) => x + y, 0).toFixed(1).padStart(6), ['renderer', 'gpu-process', 'browser'].map(k => k + ' ' + (s[k] || 0).toFixed(1)).join('  '), '| main thread', ((m1.TaskDuration - m0.TaskDuration) / dt * 1e5).toFixed(1));
+}
+await cdp('Browser.close'); ws.close(); srv.close(); setTimeout(() => process.exit(), 1500);
