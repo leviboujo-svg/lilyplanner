@@ -7,6 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); PKG=$1; NEW=${2:-$1}; ELECTRON=${3:-}
 APP="/Applications/Lily Planner.app"; BIN="$APP/Contents/MacOS/Lily Planner"; REAL="$HOME/Library/Application Support/Lily Planner"
 OUT="$PWD/out/test"; rm -rf "$OUT"; mkdir -p "$OUT"; T=$(mktemp -d); export LILY_OLD="$T/old"; D="$T/data"; bad=0
 ok() { echo "ok    $1"; }; no() { echo "FAIL  $1"; bad=1; }; check() { local n=$1; shift; if "$@"; then ok "$n"; else no "$n"; fi; }
+# Checksums and dates of every file, to prove nothing changed.
 sum() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256; find . -exec stat -f '%N %m %p' {} + | sort) | shasum -a 256; }
 gone() { for _ in $(seq 40); do pgrep -x "Lily Planner" >/dev/null || return 0; sleep .25; done; return 1; }
 quit() { pkill -x "Lily Planner"; gone || { no "had to be forced to quit"; pkill -9 -x "Lily Planner"; }; sleep .5; }
@@ -98,6 +99,25 @@ screencapture -x "$OUT/screen.png"
 osascript -e 'tell application "System Events" to set visible of process "Lily Planner" to false' && echo "      hidden"; sleep 7
 finish mouse; check "a button in the title bar still works" is 'any(e[0]=="click" and e[3]<50 for e in r["L"])'; check "timers keep going in the background" is 'r["tick"][0]>200 and r["tick"][1]<1500'
 cat "$D/Library/Application Support/com.lilyplanner.app/window.json"; echo
+
+echo "== panels, keys, copying, links and reminders"
+key() { osascript -e "tell application \"System Events\" to $1" >/dev/null; sleep "${2:-1}"; }
+echo '{"made":"up"}' > "$T/pick.json"; rm -f "$HOME/Documents/test-save.json"
+start panels 'const out = {}, d = await claude.use("downloads"), desk = await claude.use("desktop"), nap = ms => new Promise(r => setTimeout(r, ms));
+out.save = await d.save({ filename: "../../test-save.json", data: "ä saved" }).then(v => String(v), e => "refused " + e.message);
+out.cancel = await d.save({ filename: "no.json", data: "x" }).then(v => String(v), e => "refused " + e.message);
+const box = document.createElement("div"); box.style.cssText = "position:fixed;inset:100px 0 0;z-index:9999;background:#fff"; box.innerHTML = "<label style=\"position:absolute;left:0;top:0;width:200px;height:100px\">file<input type=file accept=\".json,.txt\"></label><button style=\"position:absolute;left:300px;top:0;width:200px;height:100px\">copy</button><input id=tt style=\"position:absolute;left:600px;top:0;width:200px;height:100px\" value=typed>"; document.body.append(box);
+box.querySelector("button").onclick = () => navigator.clipboard.writeText("copied text").then(() => out.copy = "ok", e => out.copy = String(e));
+out.file = await new Promise(r => { box.querySelector("input").onchange = async e => r([e.target.files[0].name, (await e.target.files[0].text()).trim()]); setTimeout(() => r("none"), 25000); });
+await nap(12000); out.typed = document.getElementById("tt").value; out.width = innerWidth;
+await desk.notification.show({ body: "Test reminder" }); open("https://example.com/"); await nap(4000); return out;'
+"$T/hand" wait 30 >/dev/null; sleep 4; screencapture -x "$OUT/save.png"; key "key code 36" 3; key "key code 53" 3
+"$T/hand" click 100 150; sleep 3; key 'keystroke "g" using {command down, shift down}' 2; key "keystroke \"$T/pick.json\"" 2; key "key code 36" 2; screencapture -x "$OUT/pick.png"; key "key code 36" 2
+"$T/hand" click 400 150; sleep 1; "$T/hand" click 700 150; key 'keystroke "a" using command down'; key 'keystroke "v" using command down'; key 'keystroke "=" using command down'
+sleep 8; screencapture -x "$OUT/reminder.png"; finish panels
+check "saves into Documents under the plain name" is 'r["save"]=="undefined"'; check "saved text" grep -q "ä saved" "$HOME/Documents/test-save.json"
+check "cancelling a save is refused" is 'r["cancel"]=="refused cancelled"'; check "file picker" is 'r["file"]==["pick.json","{\"made\":\"up\"}"]'
+check "copying, then select all and paste" is 'r["copy"]=="ok" and r["typed"]=="copied text"'; check "zoom in" is '800<r["width"]<830'; check "web links open in the browser" pgrep -x Safari
 
 echo "== as she opens it, in its normal place"
 unset LILY_OLD; [ -d "$REAL" ] && real=$(sum "$REAL")
