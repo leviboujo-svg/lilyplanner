@@ -5,6 +5,17 @@ export default async function screens(d) {
   const focus = async (name, s) => { await run(`(e=>{e.focus();return 1})($(${J(s)}))`); await shot('focus-' + name); await run('document.activeElement.blur()'); };
   const over = async (name, s) => { await hover(s); await shot('hover-' + name); };
 
+  // typing a date. note() keeps the answers in notes.json, which should be the same in every browser
+  const dates = async () => {
+    const v = n => d.note(n, `[$('#f-sd').value,$('#f-sd').checkValidity(),document.activeElement.id||document.activeElement.textContent,!!$('#pick'),S.school.map(x=>x.n+x.due)]`), keys = async s => { for (const k of s) await press(k); }, blank = async () => { await run(`document.activeElement.blur();$('#f-sd').value='';$('#f-sd').dispatchEvent(new Event('input',{bubbles:true}))`); await d.click('#f-sd'); await press('Escape'); };
+    await v('half typed'); await keys(['1', '2', '0', '2']); await v('year 0202'); await keys(['7']); await v('0512 2027'); await shot('date-full');
+    await run(`document.activeElement.blur()`); await shot('date-blurred'); await d.click('#f-sd'); await shot('date-again'); await press('Escape'); await keys(['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Backspace']); await v('month cleared'); await shot('date-cleared');
+    await keys(['ArrowUp', 'ArrowUp', '/', '3', '1']); await v('February 31'); await keys(['ArrowLeft', '9']); await v('February 9, before today'); await run(`document.activeElement.blur()`); await shot('date-early');
+    await blank(); await v('emptied'); await run(`$('#f-sn').value='Typed essay'`); await press('Enter'); await v('Enter with no date'); await shot('date-none');
+    await blank(); await keys(['4', 'Tab', '5', 'Tab', '2', '0', '2', '7', 'Tab']); await v('tabbed past'); await run(`$('#f-sd').focus()`); await press('Enter'); await v('Enter saves it'); await shot('date-saved');
+    await run(`S.school=S.school.filter(x=>x.n!=='Typed essay');S.tasks=S.tasks.filter(t=>!/Typed essay/.test(t.n));commit()`);
+  };
+
   await size(...WIDE); await load('?os=win32'); await shot('today-windows');
   await load('?new'); await run(`S.look.bear=false;lamps()`); await shot('first-run'); for (const t of ['study', 'month', 'goals']) { await tab(t); await shot('first-run-' + t); }
   await load();
@@ -34,9 +45,9 @@ export default async function screens(d) {
   await press('Tab'); for (const [n, s] of [['tab', '#tabs button:nth-of-type(2)'], ['input', '#f-task'], ['tick', '.box'], ['pin', '.pin'], ['corner', '.size[data-e=se]'], ['habit', '.hab'], ['select', '#f-tk']]) await focus(n, s);
   await act('hadd'); await shot('habit-new'); await act('hadd'); await act('hedit'); await shot('habit-edit'); await over('habit-square', 'button.sq:nth-of-type(3)'); await act('hedit');
   for (const k of ['plan', 'count']) await act('more', `[data-k=${k}]`); await run(`$('#f-dd').value='2027-04-02'`); await shot('forms-today'); await hover('#top h1');
-  await run(`$('#f-dd').click()`); await shot('pick-date'); await over('pick-day', '#pick .mo button:nth-of-type(9)'); await press('Escape');
-  await run(`$('#f-bt').click()`); await shot('pick-time'); await over('pick-hour', '#pick .hrs button:nth-child(3)'); await press('Escape');
-  await d.click('#f-tk'); await shot('select-test'); await over('select-option', '#f-tk option:nth-child(3)').catch(() => { }); await press('Escape');
+  await d.click('#f-dd'); await shot('pick-date'); await over('pick-day', '#pick .mo button:nth-of-type(9)'); await press('Escape');
+  await d.click('#f-bt'); await shot('pick-time'); await over('pick-hour', '#pick .hrs button:nth-child(3)'); await press('Escape');
+  await d.click('#f-tk'); await shot('select-test'); await over('select-option', await run(`$('#pick.menu')?'#pick.menu button:nth-child(3)':'#f-tk option:nth-child(3)'`)).catch(() => { }); await press('Escape');
   await run(`tell('Start with the smallest one. Five minutes counts, and you can stop after that.',[['Low energy','energy','low'],['Replan','replan']])`); await shot('coach');
   await act('energy', '[data-v=great]'); await act('day', '[data-n="1"]'); await wait(1000); await shot('tomorrow'); await act('now'); await act('task', '[data-id=t2]'); await wait(1000); await shot('ticked'); await act('task', '[data-id=t2]');
   await run(`toast('Backup text copied')`); await shot('toast', { toast: true });
@@ -49,7 +60,7 @@ export default async function screens(d) {
 
   // Month and Goals
   await tab('month'); await over('calendar-day', '.cd:nth-of-type(12)'); await over('routine', '[data-w=routine] li'); await act('more', '[data-k="s:x1"]'); await act('more', '[data-k=routine]'); await hover('#top h1'); await shot('forms-month');
-  await run(`$('#f-sd').click()`); await shot('pick-date-min'); await press('Escape');
+  await d.click('#f-sd'); await shot('pick-date-min'); await press('0'); await press('5'); await shot('pick-date-typed'); await press('Escape'); await shot('date-typed'); await dates(); await run(`document.activeElement.blur()`); await d.click('[data-w=routine] li input'); await shot('pick-routine-time'); await press('Escape'); await run(`document.activeElement.blur()`);
   for (const [n, s] of [['kind', '#f-sk'], ['weekday', '#f-rd'], ['split', '[data-w=split] li:last-child select']]) { await d.click(s); await shot('select-' + n); await press('Escape'); }
   await act('week', ':nth-of-type(12)'); await shot('week'); await run(`draw('cal')`); await act('mback');
   await tab('goals'); await over('goal-step', '.goal .tick'); await act('more', '[data-k=goal]'); await act('more', '[data-k="g:g1"]'); await run(`$('#f-ck-a')&&($('#f-ck-a').value='Slept well')`); await hover('#top h1'); await shot('forms-goals'); await focus('textarea', '#f-goal');
