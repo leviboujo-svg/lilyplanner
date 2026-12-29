@@ -8,3 +8,13 @@
 4. Mac: sign, then zip. On a Mac: `codesign --force --deep -s - "Lily Planner.app"`. Elsewhere: `rcodesign sign "Lily Planner.app"`. Zip with `zip -ry` so links inside the app survive.
 
 Saved data lives outside the app, so installing a newer version keeps it. Do not change the `planner://lily` address in `shell/main.js` or the `Lily Planner` name: both decide where that data is found.
+
+## Mac installer
+
+After building and signing the Mac app, this packs it into one installer file. It works on Linux or Mac and needs only Python:
+
+```
+python3 mac-installer.py "out/Lily Planner-darwin-arm64" out/Lily-Planner-Mac.pkg 1.0.1
+```
+
+Finished installers are on the [Releases](https://github.com/leviboujo-svg/lilyplanner/releases/latest) page.
