@@ -85,7 +85,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     /// window.json has the same shape as the Electron version's, measured from the top left of the main screen.
     func place() {
         let read = { (u: URL) in (try? Data(contentsOf: u)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
-        let b = read(data.appendingPathComponent("window.json")) ?? read(old.appendingPathComponent("window.json")) ?? [:], n = { b[$0] as? Double }
+        let b = read(data.appendingPathComponent("window.json")) ?? read(old.appendingPathComponent("window.json")) ?? [:], n = { (k: String) in b[k] as? Double }
         let main = NSScreen.screens.first, area = main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)
         var f = NSRect(x: 0, y: 0, width: n("width") ?? min(1280, area.width), height: n("height") ?? min(800, area.height))
         if let x = n("x"), let y = n("y") { f.origin = NSPoint(x: x, y: (main?.frame.height ?? 0) - y - f.height) }
@@ -209,7 +209,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
         }
     }
 }
-let app = App()
+let app = MainActor.assumeIsolated { App() }
 NSApplication.shared.delegate = app
 NSApplication.shared.setActivationPolicy(.regular)
 NSApplication.shared.run()

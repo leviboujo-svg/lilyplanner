@@ -5,6 +5,7 @@ on:
   push: { branches: [mac-shell] }
 permissions:
   contents: read
+concurrency: { group: mac-shell, cancel-in-progress: true }
 jobs:
   mac:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
