@@ -5,7 +5,7 @@ import UserNotifications
 import WebKit
 
 let env = ProcessInfo.processInfo.environment, files = FileManager.default
-let old = URL(fileURLWithPath: env["LILY_OLD"] ?? String(cString: getpwuid(getuid()).pointee.pw_dir) + "/Library/Application Support/Lily Planner")
+let old = URL(fileURLWithPath: env["LILY_OLD"] ?? (env["LILY_DATA"] != nil ? "/var/empty" : String(cString: getpwuid(getuid()).pointee.pw_dir) + "/Library/Application Support/Lily Planner"))
 // macOS puts everything an app saves under its home folder, so tests only need a different home.
 if let home = env["LILY_DATA"] { try? files.createDirectory(atPath: home, withIntermediateDirectories: true); setenv("CFFIXED_USER_HOME", home, 1) }
 let data = files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("com.lilyplanner.app")
