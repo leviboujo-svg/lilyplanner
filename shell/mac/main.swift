@@ -145,7 +145,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
         guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.protocol == "planner", let a = m.body as? [String], a.count == 3 else { return (false, nil) }
         switch a[0] {
         case "save":
-            let p = NSSavePanel(); p.directoryURL = files.urls(for: .documentDirectory, in: .userDomainMask).first; p.nameFieldStringValue = (a[1] as NSString).lastPathComponent
+            let p = NSSavePanel(); p.directoryURL = files.urls(for: .documentDirectory, in: .userDomainMask).first; p.nameFieldStringValue = (a[1] as NSString).lastPathComponent; p.isExtensionHidden = false
             guard await p.beginSheetModal(for: win) == .OK, let u = p.url else { return (false, nil) }
             do { try Data(a[2].utf8).write(to: u); return (true, nil) } catch { return (nil, error.localizedDescription) }
         case "badge": NSApp.dockTile.badgeLabel = a[1].isEmpty ? nil : a[1]; return (true, nil)

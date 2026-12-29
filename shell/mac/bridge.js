@@ -14,6 +14,8 @@
   // As in the Electron version: no Reload menu, and no bouncing past the edges.
   addEventListener('contextmenu', e => { if (!e.target.closest?.('input,textarea')) e.preventDefault(); });
   document.documentElement.style.overscrollBehavior = 'none';
+  // The planner adds this class itself once it has started. Until then the title would sit under the window buttons.
+  new MutationObserver((_, o) => { if (document.body) { document.body.classList.add('mac'); o.disconnect(); } }).observe(document.documentElement, { childList: true });
 
   // If WebKit has cleared the saved plans, put the app's own second copy back before the planner looks for them.
   const key = 'lily-planner-2027', get = n => { const q = new XMLHttpRequest(); q.open('GET', '/backup/' + n + '.json', false); q.send(); return q.status === 200 ? q.responseText : null; };

@@ -112,11 +112,11 @@ const box = document.createElement("div"); box.style.cssText = "position:fixed;i
 box.querySelector("button").onclick = () => navigator.clipboard.writeText("copied text").then(() => out.copy = "ok", e => out.copy = String(e));
 out.file = await new Promise(r => { box.querySelector("input").onchange = async e => r([e.target.files[0].name, (await e.target.files[0].text()).trim()]); setTimeout(() => r("none"), 25000); });
 await nap(14000); out.typed = document.getElementById("tt").value; out.width = innerWidth;
-await desk.notification.show({ body: "Test reminder" }); open("https://example.com/"); await nap(4000); return out;'
+await desk.app.dock.setBadge("3"); await desk.notification.show({ body: "Test reminder" }); await nap(9000); open("https://example.com/"); await nap(3000); return out;'
 ready 3; screencapture -x "$OUT/save.png"; key "key code 36" 3; key "key code 53" 3
 "$T/hand" click 100 150; sleep 3; key 'keystroke "g" using {command down, shift down}' 2; key "keystroke \"$T/pick.json\"" 2; key "key code 36" 2; screencapture -x "$OUT/pick.png"; key "key code 36" 2
 "$T/hand" click 400 150; sleep 1; "$T/hand" click 700 150; key 'keystroke "a" using command down'; key 'keystroke "v" using command down'; key 'keystroke "=" using command down'
-sleep 8; screencapture -x "$OUT/reminder.png"; finish panels
+sleep 12; screencapture -x "$OUT/reminder.png"; finish panels; log show --last 2m --info --predicate 'subsystem == "com.apple.usernotifications" OR process == "usernoted" OR process == "NotificationCenter"' 2>/dev/null | grep -i lilyplanner > "$OUT/reminders.log"
 check "saves into Documents under the plain name" is 'r["save"]=="undefined"'; check "saved text" grep -q "ä saved" "$D/Documents/test-save.json"
 check "cancelling a save is refused" is 'r["cancel"]=="refused cancelled"'; check "file picker" is 'r["file"]==["pick.json","{\"made\":\"up\"}"]'
 check "copying, then select all and paste" is 'r["copy"]=="ok" and r["typed"]=="copied text"'; check "zoom in" is '800<r["width"]<830'; check "web links open in the browser" pgrep -x Safari; pkill -x Safari
