@@ -1,0 +1,48 @@
+# Builds both installers and tries the Mac one on a real Mac. Start it from the Actions tab, or: gh workflow run build.yml
+# It does not publish anything. The finished files are attached to the run as "installers".
+name: Build installers
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
+      - run: npm ci
+      - run: node build.js all
+      - name: Sign the Mac app and pack its installer
+        run: |
+          curl -sSfL -o /tmp/rc.tgz "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
+          mkdir /tmp/rc && tar xzf /tmp/rc.tgz -C /tmp/rc --strip-components 1
+          /tmp/rc/rcodesign sign "out/Lily Planner-darwin-arm64/Lily Planner.app"
+          python3 mac-installer.py "out/Lily Planner-darwin-arm64" out/Lily-Planner-Mac.pkg "$(node -p "require('./package.json').version")"
+      - name: Windows installer
+        run: makensis -V2 -DVER="$(node -p "require('./package.json').version")" installer.nsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: |
+            out/Lily-Planner-Mac.pkg
+            out/Lily Planner Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+  try-on-mac:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: installers }
+      - run: sudo installer -verbose -pkg Lily-Planner-Mac.pkg -target /
+      - run: codesign --verify --deep --strict --verbose=2 "/Applications/Lily Planner.app"
+      - name: Open it and check that it stays open
+        run: |
+          open -a "/Applications/Lily Planner.app"
+          sleep 15
+          pgrep -x "Lily Planner"
+          ls "$HOME/Library/Application Support/Lily Planner"
