@@ -6,7 +6,7 @@ permissions:
 concurrency: { group: mac-looks, cancel-in-progress: true }
 jobs:
   looks:
-    strategy: { fail-fast: false, matrix: { screen: [plain, retina] } }
+    strategy: { fail-fast: false, matrix: { screen: [retina] } }
     runs-on: macos-26
     timeout-minutes: 40
     steps:

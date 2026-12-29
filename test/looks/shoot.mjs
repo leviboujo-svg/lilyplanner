@@ -21,7 +21,7 @@ async function playwright() {
   return { run: js => p.evaluate(js), png: () => p.screenshot(), size: (w, h) => p.setViewportSize({ width: w, height: h }), open: u => p.goto(u), press: k => p.keyboard.press(k), move: (x, y) => p.mouse.move(x, y, { steps: 4 }), down: () => p.mouse.down(), up: () => p.mouse.up(), end: () => b.close(), name: `${kind} ${b.version()}` };
 }
 // The two Mac apps themselves, photographed by macOS with their title bars. Both show the planner from its own folder, so setup.js goes in there.
-const HOME = 'planner://lily/index.html', photo = id => { const f = path.join(out, '.tmp.png'); execFileSync('screencapture', ['-x', '-o', '-l' + id, f]); return fs.readFileSync(f); }, data = fs.mkdtempSync(path.join(os.tmpdir(), 'looks-'));
+const HOME = 'planner://lily/index.html', photo = id => { const f = path.join(data, 'shot.png'); execFileSync('screencapture', ['-x', '-o', '-l' + id, f]); return fs.readFileSync(f); }, data = fs.mkdtempSync(path.join(os.tmpdir(), 'looks-'));
 function prepare() { fs.copyFileSync(path.join(here, 'setup.js'), path.join(root, 'setup.js')); const f = path.join(root, 'index.html'), h = fs.readFileSync(f, 'utf8'); if (!h.includes('setup.js')) fs.writeFileSync(f, withSetup(h)); }
 async function electron() {                             // <planner folder> is app/planner of a v1.0.2 checkout
   prepare(); const { _electron } = await import(process.env.PW || 'playwright'), old = path.resolve(root, '../..'), a = await _electron.launch({ executablePath: createRequire(old + '/x.js')('electron'), args: [path.join(old, 'app')], env: { ...process.env, LILY_DATA: data } }), p = await a.firstWindow();
@@ -54,4 +54,4 @@ const done = {}, boxes = {}, d = {
   async drag(s, dx, dy, held) { const [x, y] = await D.run(`${FIND}(${JSON.stringify(s)})`); await D.move(x, y); await D.down(); await D.move(x + 12, y + 6); await D.move(x + dx, y + dy); await wait(700); await held(); await D.up(); await wait(300); }
 };
 try { await screens(d); } catch (e) { console.log('STOPPED', e); process.exitCode = 1; }
-fs.writeFileSync(path.join(out, 'overflow.json'), JSON.stringify(done, null, 1)); fs.writeFileSync(path.join(out, 'boxes.json'), JSON.stringify(boxes)); fs.rmSync(path.join(out, '.tmp.png'), { force: true }); console.log(Object.keys(done).length, 'pictures in', out); await D.end(); server.close();
+fs.writeFileSync(path.join(out, 'overflow.json'), JSON.stringify(done, null, 1)); fs.writeFileSync(path.join(out, 'boxes.json'), JSON.stringify(boxes)); console.log(Object.keys(done).length, 'pictures in', out); await D.end(); server.close();
