@@ -139,6 +139,7 @@ class Planner : Form {
       view = await env.CreateCoreWebView2ControllerAsync(Handle);
       view.DefaultBackgroundColor = BackColor; Fit();
       var web = view.CoreWebView2; var set = web.Settings;
+      var bridge = web.AddScriptToExecuteOnDocumentCreatedAsync(Bridge);   // takes a moment, so the rest is set up meanwhile
       set.AreBrowserAcceleratorKeysEnabled = set.AreDefaultContextMenusEnabled = set.AreDevToolsEnabled = set.IsStatusBarEnabled = set.IsZoomControlEnabled = set.IsPinchZoomEnabled = false;
       set.IsSwipeNavigationEnabled = set.IsGeneralAutofillEnabled = set.IsPasswordAutosaveEnabled = set.IsReputationCheckingRequired = false;
       web.AddWebResourceRequestedFilter("planner:*", CoreWebView2WebResourceContext.All);
@@ -154,7 +155,7 @@ class Planner : Form {
         if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) web.Reload();
         if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { view = null; Open(); }
       };
-      await web.AddScriptToExecuteOnDocumentCreatedAsync(Bridge);
+      await bridge;
       web.Navigate(Origin + "index.html");
     } catch (WebView2RuntimeNotFoundException) {
       Cloak(0);   // or the message would be invisible too
