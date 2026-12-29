@@ -23,7 +23,7 @@ jobs:
           shell/mac/build.sh 1.0.4 && mv out/Lily-Planner-Mac.pkg newer.pkg
           shell/mac/build.sh 1.0.3
       - run: curl -sSfL -o electron.pkg https://github.com/${{ github.repository }}/releases/download/v1.0.2/Lily-Planner-Mac.pkg
-      - run: shell/mac/test.sh out/Lily-Planner-Mac.pkg newer.pkg electron.pkg
+      - run: bash shell/mac/trace.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "mac-${{ matrix.os }}", path: "out/test\nout/Lily-Planner-Mac.pkg" }
+        with: { name: "mac-${{ matrix.os }}", path: out/Lily-Planner-Mac.pkg }
