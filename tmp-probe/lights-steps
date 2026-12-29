@@ -1,0 +1,1 @@
+S.look.bear=false; const z=document.createElement('style'); z.textContent='.twinkle .lights{animation:fade 1.6s steps(6) infinite alternate}.twinkle .b{animation-delay:-1.6s}@keyframes fade{12.5%{opacity:.980}25%{opacity:.916}37.5%{opacity:.810}50%{opacity:.675}62.5%{opacity:.540}75%{opacity:.434}87.5%{opacity:.370}to{opacity:.35}}'; document.head.append(z);

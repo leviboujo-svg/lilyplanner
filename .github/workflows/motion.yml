@@ -1,0 +1,19 @@
+name: motion
+on: { push: { branches: [mac-motion] } }
+permissions: { contents: read }
+jobs:
+  idle:
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { set: ["all nobear nolights neither covered minimised", "nolights tmp-probe/bear-nofilter tmp-probe/bear-noparts tmp-probe/bear-noshade tmp-probe/bear-noprops tmp-probe/bear-noblur", "nobear neither tmp-probe/lights-noblur tmp-probe/lights-steps"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --include=dev
+      - run: node build.js
+      - run: ROUNDS=3 bash shell/mac/idle.sh "${{ matrix.set }}" "out/mac/Lily Planner.app"
+      - run: ROUNDS=1 SAMPLE=1 SHOTS=1 bash shell/mac/idle.sh "$(echo "${{ matrix.set }}" | cut -d' ' -f1,2)" "out/mac/Lily Planner.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "idle-${{ strategy.job-index }}", path: out/idle }
