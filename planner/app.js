@@ -7,7 +7,7 @@ const ic = (act, label, icon, data = '', cls = '') => `<button class="ic ${cls}"
 const tick = (act, id, on, html, extra = '', right = '', c) => `<li ${c == null ? '' : `style="--pink:${tintOf(c)}"`} class="tick ${on ? 'on' : ''} ${just === id ? 'just' : ''}"><button class="box" data-act="${act}" data-id="${id}" ${extra} role="checkbox" aria-checked="${!!on}" aria-label="Done">${I.v}</button><span class="tx">${html}</span>${right}</li>`;
 const more = new Set(), plus = (k, w, label) => ic('more', more.has(k) ? 'Close' : label, more.has(k) ? I.x : I.p, `data-k="${k}" data-w="${w}"`);   // forms stay tucked away until asked for
 const s$ = t => `<span class="s">${esc(t)}</span>`;
-let cur = today(), just = null, monthAt = today().slice(0, 8) + '01', smallAt = monthAt, weekOf = null, slide = '', coach = { t: '', busy: false }, caps = {}, left = 0, editing = false, adding = false, scoreAt = 0, shown = 0, ringRun = 0, lit = [];
+let cur = today(), just = null, monthAt = today().slice(0, 8) + '01', smallAt = monthAt, weekOf = null, slide = '', coach = { t: '', b: [], fresh: false }, caps = {}, left = 0, editing = false, adding = false, scoreAt = 0, shown = 0, ringRun = 0, lit = [];
 if (monthAt < '2027-01-01') monthAt = '2027-01-01'; // the calendar opens on 2027, the goals grid on the real month
 
 /* ---- the day's ring: one colour, filled to the share of the day that is done ---- */
@@ -77,8 +77,8 @@ const W = {
     <ul>${m.map(([n, s, r], i) => tick('set', f + i, k[f + i], `${s$(n)} <span class="mut">${s > 1 ? `${s} × ` : ''}${r}</span>`)).join('')}</ul><p class="mut last">Stop if something hurts.</p>`}`; } },
   count: { t: () => 'Coming up', o: 14, h: () => plus('count', 'count', 'Add a date'), r: () => `<div class="soon">${S.dates.map(x => [x, gap(today(), x.d)]).filter(([, n]) => n >= 0).sort((a, b) => a[1] - b[1]).map(([x, n]) => `<div class="row"><span class="sp"><b class="big">${n}</b> <span class="mut">${n === 1 ? 'day' : 'days'} to</span><br>${esc(x.n)}</span>${ic('deldate', 'Remove', I.x, `data-id="${x.id}"`, 'x')}</div>`).join('') || '<p class="empty">Add something to look forward to.</p>'}</div>
     ${more.has('count') ? '<form class="add wrapf" data-form="date" data-more="count"><input id="f-dn" name="n" placeholder="What" aria-label="What" maxlength="60" autocomplete="off" required><input id="f-dd" name="d" type="date" aria-label="Date" required><button class="btn">Add</button></form>' : ''}` },
-  coach: { t: () => 'Mini coach', o: -4, r: () => caps.sample ? `<div class="row wrap">${[['What first?', 'What should I do first?'], ['Easier workout', 'Make my workout easier'], ['Pep talk', 'Give me a pep talk']].map(([n, q]) => `<button class="btn q" data-act="ask" data-q="${q}" ${coach.busy ? 'disabled' : ''}>${n}</button>`).join('')}</div>${coach.t ? `<div id="say" aria-live="polite">${esc(coach.t)}</div>` : ''}
-    <form class="add" data-form="ask"><input id="f-ask" name="q" placeholder="Ask me" aria-label="Question" maxlength="300" autocomplete="off" required><button class="btn" ${coach.busy ? 'disabled' : ''}>Ask</button></form>` : '<p class="empty">The coach works when the planner is open in Claude or installed as an app.</p>' },
+  coach: { t: () => 'Mini coach', o: -4, r: () => `<div class="row wrap">${[['What first?', 'What should I do first?'], ['Pep talk', 'Give me a pep talk'], ['Easier workout', 'Make my workout easier']].map(([n, q]) => `<button class="btn q" data-act="ask" data-q="${q}">${n}</button>`).join('')}</div>${coach.t ? `<div id="say" class="${coach.fresh ? 'fresh' : ''}" role="status">${esc(coach.t)}</div>${coach.b.length ? `<div class="row wrap cb">${coach.b.map(([n, a, v]) => `<button class="btn" data-act="cdo" data-k="${a}" data-v="${esc(String(v ?? ''))}">${esc(n)}</button>`).join('')}</div>` : ''}` : ''}
+    <form class="add" data-form="ask"><input id="f-ask" name="q" placeholder="Ask me" aria-label="Question" maxlength="300" autocomplete="off" required><button class="btn">Ask</button></form>` },
   tests: { t: () => 'FORCE tests', o: -12, r: () => `${Object.entries(TESTS).map(([k, t]) => { const L = S.tests[k], b = L.length ? (t.up ? Math.max : Math.min)(...L.map(x => x.v)) : null, pc = b == null ? 0 : Math.min(100, t.up ? b / t.best * 100 : t.best / b * 100);
     return `<div class="item" title="${t.goal}${t.up ? '' : ` in ${showRes(k, t.best)}`}"><div class="row"><span class="sp">${t.n}</span><b class="mut">${b == null ? `Goal ${showRes(k, t.best)}` : pc >= 100 ? `${showRes(k, b)}, met` : `${showRes(k, b)} / ${showRes(k, t.best)}`}</b>${L.length ? ic('undotest', 'Remove the last result', I.x, `data-id="${k}"`, 'x') : ''}</div><div class="bar" style="--p:${pc}%"><i></i></div></div>`; }).join('')}
     <form class="add wrapf" data-form="test"><select id="f-tk" name="k" aria-label="Test">${Object.entries(TESTS).map(([k, t]) => `<option value="${k}">${t.n}</option>`).join('')}</select><input id="f-tv" name="v" placeholder="Like 3:45" aria-label="Result" autocomplete="off" required><button class="btn">Save</button></form>` },
@@ -290,7 +290,7 @@ const ACT = {
   tomorrow() { S.tasks.forEach(t => { if (t.d === cur && !t.done && t.t == null) t.d = shift(cur, 1); }); left = 0; commit('tasks', 'plan'); },
   delblock(d) { drop('blocks', d.id); commit('plan'); }, energy(d) { S.energy[cur] = d.v; commit('gym'); },
   set(d, b) { const k = S.sets[cur] ||= {}; k[d.id] = !k[d.id]; if (k[d.id]) burst(b); flash(k[d.id] ? d.id : null, () => commit('gym')); const { f, m } = workout(cur); if (k[d.id] && m.every((_, i) => k[f + i])) toast('Workout done'); },
-  deldate(d) { drop('dates', d.id); commit('count'); }, undotest(d) { S.tests[d.id].pop(); commit('tests'); }, ask(d) { ask(d.q); },
+  deldate(d) { drop('dates', d.id); commit('count'); }, undotest(d) { S.tests[d.id].pop(); commit('tests'); }, ask(d) { ask(d.q); }, cdo(d) { DO[d.k](d.v); },
   cal(d) { slid(+d.n, () => { weekOf ? weekOf = shift(weekOf, 7 * d.n) : monthAt = moveMonth(monthAt, +d.n); draw('cal'); }); },
   week(d) { slid(0, () => { weekOf = shift(d.d, -day(d.d).getDay()); draw('cal'); }); }, mback() { slid(0, () => { monthAt = shift(weekOf, 3).slice(0, 8) + '01'; weekOf = null; draw('cal'); }); }, open(d) { cur = d.d; left = scoreAt = 0; go('today'); },
   delschool(d) { drop('school', d.id); S.tasks = S.tasks.filter(t => t.dl !== d.id); commit(); }, delroutine(d) { drop('routine', d.id); commit(); }, clearics() { S.events = []; commit(); },
@@ -396,22 +396,22 @@ async function lookPanel() {
 }
 function openLook(on) { const l = $('#look'); if (on) lookPanel(); l.classList.toggle('shut', !on); $('#lookb').setAttribute('aria-expanded', on); }
 
-/* ---- coach ---- */
-async function ask(q) {
-  if (coach.busy || !caps.sample) return; coach = { t: 'Thinking...', busy: true }; draw('coach'); const { f, e, p, m } = workout(cur), out = t => { coach.t = t; const s = $('#say'); if (s) s.textContent = t; };
-  const ctx = `You are a warm, brief coach inside a personal planner. The person is training gradually for the Canadian Armed Forces FORCE evaluation (${Object.values(TESTS).map(t => `${t.n}: ${t.goal}`).join('; ')}), starts school in January 2027, and tends to overplan, so suggest one or two small things, never a long list. Never give diet, calorie or weight-loss advice. For pain, injury or medicine questions, say to ask a health professional. Plain text, under 110 words, no markdown.
-Day: ${say(cur)}. Energy: ${e}. Workout: ${FOCUS[f]}, ${PHASES[p][0]} phase: ${m.map(x => `${x[0]} ${x[1]} x ${x[2]}`).join(', ') || 'rest'}. Fixed plans: ${fixedOn(cur).map(b => b.n).join(', ') || 'none'}. Open tasks: ${tasksOn(cur).filter(t => !t.done).map(t => t.n).join(', ') || 'none'}. Best results: ${Object.entries(S.tests).filter(([, l]) => l.length).map(([k, l]) => `${TESTS[k].n} ${showRes(k, (TESTS[k].up ? Math.max : Math.min)(...l.map(x => x.v)))}`).join(', ') || 'none yet'}.
-Question: ${q}`;
-  try { const r = await caps.sample(ctx, { cache: false, onText: ({ text }) => out(text) }); coach.t = r.text; } catch (x) { coach.t = x?.code === 'not_granted' ? 'The coach needs your permission to use Claude.' : x?.code === 'rate_limited' ? 'The coach needs a break. Try again later.' : 'The coach could not answer just now. Try again.'; }
-  coach.busy = false; draw('coach');
-}
+/* ---- coach: the answers are in coach.js; the buttons under an answer do these ---- */
+function tell(t, b = []) { coach = { t, b, fresh: true }; draw('coach'); coach.fresh = false; const s = $('#say'); if (s) s.scrollTop = 0; }
+function ask(q) { const { t, b } = Coach.reply(q); tell(t, b); }
+const DO = {
+  energy(v) { ACT.energy({ v }); tell(v === 'low' ? 'Done. Your workout is lighter now.' : 'Done. A little extra is in there.'); },
+  replan() { ACT.replan(); const L = tasksOn(cur).filter(t => !t.done && t.t != null).sort((a, b) => a.t - b.t); tell(L.length ? `Planned. First up is "${L[0].n}" at ${clock(L[0].t)}.` : 'There is no room left today, so let it rest until tomorrow.'); },
+  cmove(v) { const L = Coach.ranked().slice(+v), to = cur < today() ? today() : shift(cur, 1); L.forEach(t => { amend(t.d, t.id, null); t.d = to; t.t = null; }); left = 0; commit(); tell(L.length ? `Moved ${L.length} to ${to === today() ? 'today' : to === shift(today(), 1) ? 'tomorrow' : say(to, { weekday: 'long' })}. ${+v ? 'What is left is enough.' : 'Now rest.'}` : 'Nothing to move.'); },
+  cgo(v) { go(v); }, cadd(v) { if (!tasksOn(cur).some(t => t.n === v)) FORM.task({ n: v }); tell('Added to your tasks.'); }
+};
 
 /* ---- the installed app, on Mac and Windows ---- */
 let desk = null; const told = new Set();
 function badge() { const n = tasksOn(today()).filter(t => !t.done).length; desk?.app.dock.setBadge(n ? String(n) : '').catch(() => { }); }
 async function wake() {
   const use = n => window.claude?.use ? claude.use(n).catch(() => null) : null;
-  Promise.resolve(use('sample')).then(s => { if (s) { caps.sample = s; draw('coach'); } }); Promise.resolve(use('downloads')).then(d => { if (d) { caps.downloads = d; draw('backup'); } });
+  Promise.resolve(use('downloads')).then(d => { if (d) { caps.downloads = d; draw('backup'); } });
   const d = await use('desktop'); if (!d) return;
   if (!d.window) { const b = $('#install'), offer = s => { if (s === 'cancelled' || s === 'opened') return; const open = s === 'installed' && d.install.open; b.hidden = !(open || s === 'available'); b.textContent = open ? 'Open app' : 'Install app'; b.onclick = () => d.install[open ? 'open' : 'request']().then(offer, () => toast('That did not work. Try Install as app in the Claude menu.')); }; d.install?.state().then(offer, () => { }); return; }
   desk = d; d.app.dock.setIcon(IMG.icon).catch(() => { }); badge();
