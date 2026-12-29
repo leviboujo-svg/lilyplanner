@@ -102,7 +102,7 @@ cat "$D/Library/Application Support/com.lilyplanner.app/window.json"; echo
 
 echo "== panels, keys, copying, links and reminders"
 key() { osascript -e "tell application \"System Events\" to $1" >/dev/null; sleep "${2:-1}"; }
-echo '{"made":"up"}' > "$T/pick.json"; rm -f "$HOME/Documents/test-save.json"
+mkdir -p "$D/Documents"; echo '{"made":"up"}' > "$T/pick.json"
 # The save panel must also not stand in the way of the installer.
 start sheet 'await (await claude.use("downloads")).save({ filename: "no.json", data: "x" });'; ready 3; pkill -x "Lily Planner"; check "closes with a save panel open" gone; quit
 start panels 'const out = {}, d = await claude.use("downloads"), desk = await claude.use("desktop"), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -117,9 +117,9 @@ ready 3; screencapture -x "$OUT/save.png"; key "key code 36" 3; key "key code 53
 "$T/hand" click 100 150; sleep 3; key 'keystroke "g" using {command down, shift down}' 2; key "keystroke \"$T/pick.json\"" 2; key "key code 36" 2; screencapture -x "$OUT/pick.png"; key "key code 36" 2
 "$T/hand" click 400 150; sleep 1; "$T/hand" click 700 150; key 'keystroke "a" using command down'; key 'keystroke "v" using command down'; key 'keystroke "=" using command down'
 sleep 8; screencapture -x "$OUT/reminder.png"; finish panels
-check "saves into Documents under the plain name" is 'r["save"]=="undefined"'; check "saved text" grep -q "ä saved" "$HOME/Documents/test-save.json"
+check "saves into Documents under the plain name" is 'r["save"]=="undefined"'; check "saved text" grep -q "ä saved" "$D/Documents/test-save.json"
 check "cancelling a save is refused" is 'r["cancel"]=="refused cancelled"'; check "file picker" is 'r["file"]==["pick.json","{\"made\":\"up\"}"]'
-check "copying, then select all and paste" is 'r["copy"]=="ok" and r["typed"]=="copied text"'; check "zoom in" is '800<r["width"]<830'; check "web links open in the browser" pgrep -x Safari
+check "copying, then select all and paste" is 'r["copy"]=="ok" and r["typed"]=="copied text"'; check "zoom in" is '800<r["width"]<830'; check "web links open in the browser" pgrep -x Safari; pkill -x Safari
 
 echo "== as she opens it, in its normal place"
 unset LILY_OLD; [ -d "$REAL" ] && real=$(sum "$REAL")
