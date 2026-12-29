@@ -40,7 +40,7 @@ Keep the name `Lily-Planner-Mac.pkg`: the download link depends on it.
 - Saved plans: storage key `lily-planner-2027`, the address `planner://lily`, and the app name `Lily Planner`. Changing any of them makes existing plans disappear. New fields in `S` need a default in `start()`, and `mend()` must still accept old saves.
 - Where plans live: `~/Library/WebKit/com.lilyplanner.app` on Mac, `%LOCALAPPDATA%\Lily Planner` on Windows. The old Electron folder (`Application Support/Lily Planner`, `%APPDATA%\Lily Planner`) is only ever read: it is the backup.
 - The Mac app runs on Safari's engine and Windows on Chromium. Anything new must work in both, from Safari 16.4 (macOS 13.3, the oldest the Mac app installs on).
-- Frosted glass has two forms on Windows: the real blur while anything moves, and a small still picture of it at rest (`frost()` in `scene.js`), which saves about half of the drawing work. Anything new that moves or changes behind a widget must bring the real blur back. The Mac always uses the real blur.
+- Frosted glass has two forms: the real blur while anything moves, and a small still picture of it at rest (`frost()` in `scene.js`), which saves about half of the drawing work on Windows and a third on Mac. Anything new that moves or changes behind a widget must bring the real blur back.
 - Every tab fits one 1204 x 650 window with no page scroll.
 - Baby pink, never fuchsia or magenta. Colours come from `--h` and `--k`, read from the background picture.
 - Moving and resizing widgets works like the iPhone Home Screen.
