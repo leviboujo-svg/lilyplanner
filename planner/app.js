@@ -361,7 +361,7 @@ function unpick(back) { if (!pick) return; const { el, box } = pick; pick = null
 function picker(el) {
   if (pick?.el === el) return; unpick(); const date = el.type === 'date', menu = el.matches('select'), box = make('div', { id: 'pick', role: 'dialog', ariaLabel: menu ? 'Pick one' : date ? 'Pick a date' : 'Pick a time' }); if (menu) { box.className = 'menu'; box.style.minWidth = el.offsetWidth + 'px'; }
   pick = { el, box, m: date ? (el.value || el.min || today()).slice(0, 8) + '01' : null }; el.classList.add('picking'); document.body.append(box); fillPick();
-  const r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, far = menu ? 5 : 7, below = r.bottom + far + h < innerHeight - 6, x = clamp(menu ? r.left : r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8);
+  const r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, far = menu ? 5 : 7, below = r.bottom + far + h < innerHeight - 6, x = clamp(menu ? (r.left + w > innerWidth ? r.right - w : r.left) : r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8);
   box.style.left = x + 'px'; box.style.top = Math.max(8, below ? r.bottom + far : r.top - h - far) + 'px'; box.style.setProperty('--ox', r.left + r.width / 2 - x + 'px'); box.style.setProperty('--oy', below ? '0' : '100%');
 }
 function fillPick() {
@@ -382,6 +382,11 @@ function picked(p) {
 }
 listen('pointerdown', e => { if (pick && !e.target.closest('#pick') && e.target !== pick.el) unpick(); }, true);
 listen('click', e => { const p = e.target.closest('#pick [data-p]'); if (p) { e.stopPropagation(); return picked(p.dataset.p); } if (e.target.closest('#pick')) return e.stopPropagation(); const i = e.target.closest('input[type=date],input[type=time]'); if (i && !arranging) { e.preventDefault(); picker(i); } }, true);   // preventDefault keeps Safari's own calendar shut
+// Safari fills an empty date field with today in grey. index.html covers that with this picture of mm/dd/yyyy until something is typed.
+if (CSS.supports('hanging-punctuation', 'first')) {
+  document.fonts.load('14px Figtree').then(() => { const c = make('canvas', { width: 330, height: 51 }), g = c.getContext('2d'); g.scale(3, 3); g.font = '14px Figtree'; g.fillText(new Intl.DateTimeFormat(navigator.language, { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts().map(p => ({ year: 'yyyy', month: 'mm', day: 'dd' })[p.type] || p.value).join(''), 0, 13); document.documentElement.style.setProperty('--ymd', `url(${c.toDataURL()})`); });
+  listen('keydown', e => { if (/^\d$/.test(e.key) && e.target.matches?.('input[type=date]')) e.target.classList.add('typed'); }, true);
+}
 // Safari before 27 cannot style the list under a select, so there it gets one of ours.
 if (!CSS.supports('appearance', 'base-select')) {
   listen('mousedown', e => { const i = e.target.closest('select'); if (!i || e.button) return; e.preventDefault(); if (arranging) return; if (pick?.el === i) return unpick(true); picker(i); i.focus({ preventScroll: true }); }, true);

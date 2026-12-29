@@ -22,6 +22,7 @@ jobs:
         run: |
           clang -fobjc-arc -framework AppKit -framework CoreGraphics -Wl,-undefined,dynamic_lookup -o /tmp/retina test/looks/retina.m
           (/tmp/retina > /tmp/retina.log 2>&1 &) ; sleep 8; cat /tmp/retina.log; system_profiler SPDisplaysDataType
+      - run: defaults write -g AppleShowScrollBars WhenScrolling
       - run: bash test/looks/mac.sh orig out/looks
       - if: always()
         run: screencapture -x out/looks/end.png

@@ -49,7 +49,7 @@ export default async function screens(d) {
 
   // Month and Goals
   await tab('month'); await over('calendar-day', '.cd:nth-of-type(12)'); await over('routine', '[data-w=routine] li'); await act('more', '[data-k="s:x1"]'); await act('more', '[data-k=routine]'); await hover('#top h1'); await shot('forms-month');
-  await d.click('#f-sd'); await shot('pick-date-min'); await press('Escape');
+  await d.click('#f-sd'); await shot('pick-date-min'); await press('0'); await press('5'); await shot('pick-date-typed'); await press('Escape'); await shot('date-typed'); await run(`document.activeElement.blur()`); await d.click('[data-w=routine] li input'); await shot('pick-routine-time'); await press('Escape'); await run(`document.activeElement.blur()`);
   for (const [n, s] of [['kind', '#f-sk'], ['weekday', '#f-rd'], ['split', '[data-w=split] li:last-child select']]) { await d.click(s); await shot('select-' + n); await press('Escape'); }
   await act('week', ':nth-of-type(12)'); await shot('week'); await run(`draw('cal')`); await act('mback');
   await tab('goals'); await over('goal-step', '.goal .tick'); await act('more', '[data-k=goal]'); await act('more', '[data-k="g:g1"]'); await run(`$('#f-ck-a')&&($('#f-ck-a').value='Slept well')`); await hover('#top h1'); await shot('forms-goals'); await focus('textarea', '#f-goal');
