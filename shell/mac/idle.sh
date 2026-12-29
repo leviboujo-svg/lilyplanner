@@ -2,7 +2,7 @@
 # Measures the processor time the open planner uses while nobody touches it, on a Mac. It opens the app on made-up data, never real plans, and closes it again.
 # usage: ROUNDS=3 SECS=30 shell/mac/idle.sh "all nobear nolights neither covered minimised" <Lily Planner.app> [other Lily Planner.app ...]
 #   With more than one app they take turns, so before and after are measured under the same conditions. Other scenes: put a page script in a file and give its name.
-# Each line: percent of one processor for the app, page, graphics and WindowServer, then frames asked for per second.
+# Each line: percent of one processor for the app, page, graphics and WindowServer, then frames and 0.1 s timers per second, counted afterwards (0 frames: nothing is drawn).
 set -uo pipefail
 SCENES=$1; shift; ROUNDS=${ROUNDS:-3}; SECS=${SECS:-30}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; OUT="$PWD/out/idle"; mkdir -p "$OUT"; : > "$OUT/all.txt"
 cat > "$T/cover.swift" <<'S'
@@ -18,7 +18,7 @@ measure() {   # <scene> <app> <name>
   echo '{"x":0,"y":30,"width":1204,"height":678,"max":false}' > "$d/Library/Application Support/com.lilyplanner.app/window.json"
   case $1 in all|covered|minimised) js=;; nobear) js='S.look.bear=false;';; nolights) js='S.look.lights="off";';; neither) js='S.look.bear=false;S.look.lights="off";';; *) js=$(cat "$1");; esac
   # The same chances every time, so every run gets the same bear.
-  { echo 'let seed=42; Math.random=()=>(seed=seed*16807%2147483647)/2147483647; Bear.set(false);'; echo "$js"; echo "lamps(); let f=0,k=0; (function go(){f++;requestAnimationFrame(go)})(); setInterval(()=>k++,250); await new Promise(r=>setTimeout(r,14000)); const a=f,b=k,t=performance.now(); await new Promise(r=>setTimeout(r,$((SECS-2))*1000)); const s=(performance.now()-t)/1000; await new Promise(r=>setTimeout(r,6000)); return [Math.round((f-a)/s),+((k-b)/s).toFixed(1),document.visibilityState];"; } > "$T/s.js"
+  { echo 'let seed=42; Math.random=()=>(seed=seed*16807%2147483647)/2147483647; Bear.set(false);'; echo "$js"; echo "lamps(); const nap=ms=>new Promise(r=>setTimeout(r,ms)); await nap(($SECS+17)*1000); let f=0,k=0; const t=performance.now(); (function go(){f++;requestAnimationFrame(go)})(); const i=setInterval(()=>k++,100); await nap(3000); const s=(performance.now()-t)/1000; return [Math.round(f/s),Math.round(k/s),document.visibilityState];"; } > "$T/s.js"
   LILY_OLD=/var/empty LILY_DATA="$d" LILY_TEST="$T/s.js" "$2/Contents/MacOS/Lily Planner" >"$OUT/app.log" 2>&1 & local app=$!
   for _ in $(seq 120); do [ -e "$d/ready" ] && break; sleep .25; done; sleep 4
   case $1 in covered) "$T/cover" & cover=$!;; minimised) osascript -e 'tell application "System Events" to set value of attribute "AXMinimized" of window 1 of process "Lily Planner" to true' >/dev/null || echo "could not minimise";; esac
@@ -27,7 +27,7 @@ measure() {   # <scene> <app> <name>
   [ -n "${SHOTS:-}" ] && screencapture -x "$OUT/$(basename "$1")-$3.png"
   sleep $((SECS - ${SAMPLE:+9 -} 0)); b="$(used "$P") $(used $W) $(used $G) $(used "$S")"; t1=$(now)
   for _ in $(seq 60); do [ -s "$d/test.json" ] && break; sleep .5; done; [ -n "$cover" ] && kill $cover; wait $app 2>/dev/null
-  echo "$a $b $t0 $t1 $(tr -d '"[] ' < "$d/test.json" | tr , ' ')" | awk -v s="$(basename "$1")" -v n="$3" '{ d=($10-$9)/100; printf "%-14s %-8s app %5.1f  page %5.1f  graphics %5.1f  = %6.1f   WindowServer %5.1f   frames %s ticks %s %s\n", s, n, ($5-$1)/d, ($6-$2)/d, ($7-$3)/d, ($5+$6+$7-$1-$2-$3)/d, ($8-$4)/d, $11, $12, $13 }' | tee -a "$OUT/all.txt"
+  echo "$a $b $t0 $t1 $(tr -d '"[] ' < "$d/test.json" | tr , ' ')" | awk -v s="$(basename "$1")" -v n="$3" '{ d=($10-$9)/100; printf "%-14s %-8s app %5.1f  page %5.1f  graphics %5.1f  = %6.1f   WindowServer %5.1f   frames %s timers %s %s\n", s, n, ($5-$1)/d, ($6-$2)/d, ($7-$3)/d, ($5+$6+$7-$1-$2-$3)/d, ($8-$4)/d, $11, $12, $13 }' | tee -a "$OUT/all.txt"
 }
 for r in $(seq "$ROUNDS"); do for s in $SCENES; do for i in $(seq $#); do [ $((r % 2)) = 1 ] && n=$i || n=$(($# + 1 - i)); measure "$s" "${!n}" "app$n"; done; done; done
 echo "== middle (least to most) of $ROUNDS rounds: planner, WindowServer"

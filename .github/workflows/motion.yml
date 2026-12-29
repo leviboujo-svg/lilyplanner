@@ -15,7 +15,8 @@ jobs:
           node build.js && mkdir -p apps && mv "out/mac/Lily Planner.app" apps/new.app
           mv planner planner-new && git checkout -q 1d5103c -- planner shell/mac/main.swift && node build.js && mv "out/mac/Lily Planner.app" apps/old.app
       - run: SHOTS=1 ROUNDS=1 SECS=5 bash shell/mac/idle.sh tmp-probe/grid apps/old.app apps/new.app
-      - run: ROUNDS=3 bash shell/mac/idle.sh "all nolights covered minimised neither" apps/old.app apps/new.app
+      - run: ROUNDS=3 bash shell/mac/idle.sh "all nolights" apps/old.app apps/new.app
+      - run: ROUNDS=2 bash shell/mac/idle.sh "nobear neither tmp-probe/lights-steps tmp-probe/lights-keys tmp-probe/lights-one covered minimised" apps/new.app
       - run: ROUNDS=1 SAMPLE=1 bash shell/mac/idle.sh "nolights" apps/old.app apps/new.app
       - uses: actions/upload-artifact@v4
         if: always()

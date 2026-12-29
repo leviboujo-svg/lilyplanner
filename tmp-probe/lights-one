@@ -1,0 +1,1 @@
+S.look.bear=false; const z=document.createElement('style'); z.textContent='.twinkle .b{animation:none}'; document.head.append(z);

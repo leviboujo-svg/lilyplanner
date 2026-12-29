@@ -2,6 +2,8 @@
 const Bear = (() => {
   const W = 78, H = 84, EDGE = W / 2 + 4, SPEED = 58, rand = (a, b) => a + Math.random() * (b - a), inside = v => clamp(v, EDGE, innerWidth - EDGE);
   let el, inner, bub, on = false, token = 0, x = 160, y = 0, lift = 0, free = false, perch = null, hushAt = 0, lastSaid = 0, bag = {}, held = null, busy = false, raf = 0;
+  let trip = null, slide = null, nap = 0, moving = 0, seen = '';   // Safari only, see below
+  const safari = CSS.supports('font', '-apple-system-body');
 
   const ART = `<svg viewBox="0 0 120 130" aria-hidden="true"><defs>
     <radialGradient id="bf" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#eec39c"/><stop offset=".65" stop-color="#dba679"/><stop offset="1" stop-color="#c58d62"/></radialGradient>
@@ -42,14 +44,17 @@ const Bear = (() => {
   function speak(text) { bub.textContent = text; bub.classList.add('up'); lastSaid = performance.now(); hushAt = lastSaid + 2600 + text.length * 65; wake(); }
 
   /* ---- moving parts ---- */
-  const tween = (ms, f) => new Promise(ok => { const id = token; glide(ms, k => { if (id !== token) return ok(false), false; f(k); if (k === 1) ok(true); }); });
+  const tween = (ms, f) => new Promise(ok => { const id = token; moving++; if (safari) wake(); glide(ms, k => { if (id !== token) return moving--, ok(false), false; f(k); if (k === 1) { moving--; ok(true); } }); });
+  const nothing = ms => new Promise(ok => { const id = token; setTimeout(() => ok(id === token), ms); });
   const squash = (ms, by) => tween(ms, k => { const s = Math.sin(k * Math.PI) * by; inner.style.transform = `scale(${1 + s},${1 - s})`; });
   const ride = () => { const off = perch ? perch.dx - x : 0; return to => { x = to; if (perch) perch.dx = x + off; }; };   // on a widget, he moves along it
-  const wait = ms => tween(ms, () => { }), pose = (...c) => { el.className = c.join(' '); }, ground = () => innerHeight - 6;
-  function calm() { inner.style.transform = inner.style.transformOrigin = ''; lift = 0; free = false; el.classList.remove('back'); pose(); }
+  const wait = ms => safari ? nothing(ms) : tween(ms, () => { }), pose = (...c) => { el.className = c.join(' '); }, ground = () => innerHeight - 6;
+  function calm() { here(); trip = null; inner.style.transform = inner.style.transformOrigin = ''; lift = 0; free = false; el.classList.remove('back'); pose(); }
   async function walk(to, run) {
     const from = x, d = to - from; if (Math.abs(d) < 8) return true; pose('walk', run ? 'run' : '', d > 0 ? 'east' : 'west');
-    const go = ride(), ok = await tween(Math.abs(d) / (run ? 150 : SPEED) * 1000, k => go(from + d * k)); if (ok) pose(); return ok;
+    const go = ride(), ms = Math.abs(d) / (run ? 150 : SPEED) * 1000; let ok;
+    if (safari) { trip = { from, d, ms, go, at: performance.now() }; wake(); ok = await nothing(ms); if (ok) { here(); trip = null; wake(); } } else ok = await tween(ms, k => go(from + d * k));
+    if (ok) pose(); return ok;
   }
   async function hop(n = 1, high = 34) {
     for (let i = 0; i < n; i++) {
@@ -110,18 +115,27 @@ const Bear = (() => {
   const last = {}, put = (k, v) => { if (last[k] !== v) el.style.setProperty(k, last[k] = v); };   // writing a value again costs a new look at all his parts, even when it is the same
   const wake = () => { if (on && !raf) raf = requestAnimationFrame(frame); };
   addEventListener('resize', wake);
+  // Drawing every frame from here keeps the whole of Safari's engine busy, so there a walk is handed to the screen as one animation. frame() only runs all
+  // the time while something else moves him (a hop, a hand, a widget, his words); otherwise it just looks in twice a second.
+  const here = () => { if (trip) trip.go(trip.from + trip.d * clamp((performance.now() - trip.at) / trip.ms, 0, 1)); }, spot = at => `translate(${at - W / 2}px,${y - lift - H}px)`;
+  function drawn() {                                    // Safari only: true if nothing has to be drawn from here for now
+    const r = perch?.el.getBoundingClientRect(), now = [y, r?.left, innerWidth].join(), steady = now === seen && !moving && !held && !free && !bub.classList.contains('up'); seen = now;
+    if (slide && !(steady && slide.trip === trip)) { slide.cancel(); slide = null; }
+    if (steady && trip && !slide) { slide = el.animate([{ transform: spot(trip.from) }, { transform: spot(trip.from + trip.d) }], { duration: trip.ms, fill: 'forwards' }); slide.startTime = trip.at; slide.trip = trip; }
+    return steady;
+  }
   function frame() {
-    if (!on) return void (raf = 0);
+    if (!on) return void (raf = 0); here(); clearTimeout(nap);
     if (!free && !held) {
       if (perch) { const r = perch.el.isConnected && perch.el.getBoundingClientRect(); if (!r || r.top < 70 || r.top > innerHeight - 20) { act(() => leap(inside(x), null)); perch = null; free = true; } else { perch.dx = clamp(perch.dx, 30, r.width - 30); x = r.left + perch.dx; y = r.top + 5; } }
       else { y = ground(); x = inside(x); }
     }
-    put('transform', `translate(${x - W / 2}px,${y - lift - H}px)`); put('--sh', free || held ? 0 : 1 - lift / 90); put('--ly', lift + 'px');
+    const rest = safari && drawn(); if (!slide) put('transform', spot(x)); put('--sh', free || held ? 0 : 1 - lift / 90); put('--ly', lift + 'px');
     if (bub.classList.contains('up')) { if (performance.now() > hushAt) bub.classList.remove('up'); const w = bub.offsetWidth, h = bub.offsetHeight, bx = clamp(x - w / 2, 10, innerWidth - w - 10); bub.style.transform = `translate(${bx}px,${Math.max(8, y - lift - H - h - 8)}px)`; bub.style.setProperty('--tip', clamp(x - bx, 22, w - 22) + 'px'); }
-    raf = 0; if (busy || held || free || perch || !Scene.still() || bub.classList.contains('up')) wake();   // with animations off he stands still, and there is nothing to draw
+    raf = 0; if (busy || held || free || perch || !Scene.still() || bub.classList.contains('up')) rest ? nap = setTimeout(wake, 500) : wake();   // with animations off he stands still, and there is nothing to draw
   }
   function grab(e) {                                    // pick him up and put him anywhere; he drops back down
-    if (e.button) return; e.preventDefault(); const sx = e.clientX, sy = e.clientY, ox = x - sx, oy = y - sy; let moved = false;
+    if (e.button) return; e.preventDefault(); here(); const sx = e.clientX, sy = e.clientY, ox = x - sx, oy = y - sy; let moved = false;
     const move = v => { if (!moved && Math.hypot(v.clientX - sx, v.clientY - sy) > 5) { moved = true; ++token; calm(); held = true; perch = null; pose('air', 'dangle'); wake(); } if (moved) { x = v.clientX + ox; y = v.clientY + oy; } };
     track(move, () => { if (!moved) return poke(); held = null; free = true; act(async () => { }); });
   }
@@ -133,12 +147,12 @@ const Bear = (() => {
     bod.append(...[...svg.children].map(g => g === head ? top : own(g))); svg.replaceWith(bod); return bod;
   }
   function build() {
-    el = make('div', { id: 'teddy', innerHTML: `<i class="shade"></i><button aria-label="Teddy. Press for a kind word.">${ART}</button>` }); inner = el.querySelector('svg'); if (CSS.supports('font', '-apple-system-body')) inner = split(inner);
+    el = make('div', { id: 'teddy', innerHTML: `<i class="shade"></i><button aria-label="Teddy. Press for a kind word.">${ART}</button>` }); inner = el.querySelector('svg'); if (safari) { inner = split(inner); new MutationObserver(wake).observe($('#board'), { childList: true, subtree: true, attributeFilter: ['style'] }); addEventListener('scroll', wake, { capture: true, passive: true }); }
     bub = make('div', { id: 'says', role: 'status' }); document.body.append(el, bub);
     const b = el.querySelector('button'); b.addEventListener('pointerdown', grab); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) poke(); } });
   }
   function set(want) {
-    if (want === on) return; if (!el) build(); on = want; el.hidden = bub.hidden = !on; if (!on) { ++token; held = null; busy = false; return; }
+    if (want === on) return; if (!el) build(); on = want; el.hidden = bub.hidden = !on; if (!on) { ++token; trip = null; held = null; busy = false; return; }
     x = Scene.still() ? innerWidth - 90 : inside(innerWidth / 2); perch = null; y = ground(); lastSaid = performance.now() - 45500; cancelAnimationFrame(raf); frame(); Scene.still() ? (calm(), speak(line(...mood()))) : live();
   }
   return { set, cheer, say: speak };
