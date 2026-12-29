@@ -46,10 +46,13 @@ codesign -dv "$APP" 2>&1 | grep -E 'Identifier|Signature'; ls -lh "$APP/Contents
 
 echo "== page, bridge and old files (made-up data)"
 mkdir -p "$LILY_OLD/Local Storage/leveldb" "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.leveldb" "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.blob/1/00" "$LILY_OLD/IndexedDB/https_example_0.indexeddb.leveldb"
-head -c 70000 /dev/urandom > "$LILY_OLD/Local Storage/leveldb/000003.log"; echo made-up > "$LILY_OLD/Local Storage/leveldb/CURRENT"; echo a > "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.leveldb/LOG ä%.txt"
-head -c 3000000 /dev/urandom > "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.blob/1/00/5"; echo secret > "$LILY_OLD/Preferences"; echo secret > "$LILY_OLD/IndexedDB/https_example_0.indexeddb.leveldb/LOG"; echo secret > "$T/outside.txt"
+node "$HERE/../../test/old/check.js" write "$LILY_OLD"; echo a > "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.leveldb/LOG ä%.txt"
+head -c 3000000 /dev/urandom > "$LILY_OLD/IndexedDB/planner_lily_0.indexeddb.blob/1/00/ff"; echo secret > "$LILY_OLD/Preferences"; echo secret > "$LILY_OLD/IndexedDB/https_example_0.indexeddb.leveldb/LOG"; echo secret > "$T/outside.txt"
 echo '{"x":40,"y":60,"width":900,"height":600,"max":false}' > "$LILY_OLD/window.json"
-before=$(sum "$LILY_OLD")
+before=$(sum "$LILY_OLD"); log=$(cd "$LILY_OLD" && ls "Local Storage/leveldb/"*.log | head -1); count=$(cd "$LILY_OLD" && find "Local Storage/leveldb" IndexedDB/planner_lily* -type f | wc -l | tr -d ' ')
+run import 'const db = await new Promise((ok, no) => { const r = indexedDB.open("lily-planner-2027", 1); r.onsuccess = () => ok(r.result); r.onerror = no; }), s = db.transaction("pics").objectStore("pics"), all = q => new Promise(ok => { q.onsuccess = () => ok(q.result); }), [k, v] = await Promise.all([all(s.getAllKeys()), all(s.getAll())]); db.close();
+return { plans: localStorage.getItem("lily-planner-2027"), pics: Object.fromEntries(k.map((x, i) => [x, v[i]])) };' | cut -c1-200
+check "plans and pictures come over from the Electron version" node "$HERE/../../test/old/check.js" compare "$D/test.json"
 run page '
 const get = async u => { const r = await fetch(u); return [r.status, r.headers.get("content-type"), await r.arrayBuffer()]; }, hex = async b => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map(x => x.toString(16).padStart(2, "0")).join("");
 const d = await claude.use("desktop"), dl = await claude.use("downloads"), list = await (await fetch("/old/list.json")).json(), old = {};
@@ -65,8 +68,8 @@ return { url: location.href, title: document.title, mac: document.body.classList
 check "page loaded" is 'r["url"]=="planner://lily/index.html" and r["title"].startswith("Lily Planner") and r["mac"] and r["widgets"]>3 and len(r["fonts"])>=2 and r["secure"]'
 check "window.claude shape" is 'r["claude"]==["use"]==r["names"] and r["nul"] is None and r["dl"]==["save"] and r["d"]==["app","notification","os","permissions","window"] and r["sub"]==[["dock"],["setIcon","setBadge"],["platform"],["setOptions"],["request"],["show"]] and r["platform"]=="darwin" and r["perm"]=={"notifications":"granted"} and r["badge"] is True and r["opt"]==r["icon"]=="undefined"'
 check "file types" is 'r["types"]=={"index.html":"text/html; charset=utf-8","app.js":"text/javascript; charset=utf-8","fonts/anton-latin-400-normal.woff2":"font/woff2"}'
-check "old files listed: 4" is 'len(r["old"])==4 and all(v[0]==200 and v[1] for v in r["old"].values())'
-for f in "Local Storage/leveldb/000003.log" "IndexedDB/planner_lily_0.indexeddb.blob/1/00/5" "IndexedDB/planner_lily_0.indexeddb.leveldb/LOG ä%.txt"; do h=$(shasum -a 256 < "$LILY_OLD/$f" | cut -c1-64); python3 -c 'import json,sys,unicodedata as u; r=json.loads(sys.argv[1]); sys.exit(0 if any(u.normalize("NFC",k)==u.normalize("NFC",sys.argv[2]) and v[2]==sys.argv[3] for k,v in r["old"].items()) else 1)' "$R" "$f" "$h" && ok "same bytes: $f" || no "same bytes: $f"; done
+check "old files listed: $count" is 'len(r["old"])=='$count' and all(v[0]==200 and v[1] for v in r["old"].values())'
+for f in "$log" "IndexedDB/planner_lily_0.indexeddb.blob/1/00/ff" "IndexedDB/planner_lily_0.indexeddb.leveldb/LOG ä%.txt"; do h=$(shasum -a 256 < "$LILY_OLD/$f" | cut -c1-64); python3 -c 'import json,sys,unicodedata as u; r=json.loads(sys.argv[1]); sys.exit(0 if any(u.normalize("NFC",k)==u.normalize("NFC",sys.argv[2]) and v[2]==sys.argv[3] for k,v in r["old"].items()) else 1)' "$R" "$f" "$h" && ok "same bytes: $f" || no "same bytes: $f"; done
 check "everything else blocked" is 'all(v in (404,"refused") for v in r["block"].values())'
 check "web pages stay out" is 'r["popup"]'
 check "sound without a click" is 'r["audio"]=="running"'

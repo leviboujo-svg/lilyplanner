@@ -205,8 +205,9 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     /// For test.sh: runs a script in the page and writes down its answer. Needs LILY_DATA, so it can never touch real plans.
     func test() {
         guard let home = env["LILY_DATA"], let js = env["LILY_TEST"].flatMap({ try? String(contentsOfFile: $0, encoding: .utf8) }) else { return }
-        files.createFile(atPath: home + "/ready", contents: nil)
         Task {
+            guard try await web.evaluateJavaScript("typeof S !== 'undefined'") as? Bool == true else { return }   // still bringing old plans over: the page reloads and this runs again
+            files.createFile(atPath: home + "/ready", contents: nil)
             var out: Any; do { out = try await web.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: .page) ?? "" } catch { out = "\(error)" }
             if let png = try? await web.takeSnapshot(configuration: nil).tiffRepresentation { try? NSBitmapImageRep(data: png)?.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: home + "/test.png")) }
             try? JSONSerialization.data(withJSONObject: out, options: [.fragmentsAllowed, .sortedKeys]).write(to: URL(fileURLWithPath: home + "/test.json"))
