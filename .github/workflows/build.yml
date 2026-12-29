@@ -1,48 +1,63 @@
-# Builds both installers and tries the Mac one on a real Mac. Start it from the Actions tab, or: gh workflow run build.yml
-# It does not publish anything. The finished files are attached to the run as "installers".
+# Builds both installers and tries them on real computers. Start it from the Actions tab, or: gh workflow run build.yml
+# It does not publish anything. The finished files are attached to the run as "installers-mac" and "installers-windows".
 name: Build installers
 on: workflow_dispatch
 permissions:
   contents: read
+env:
+  OLD: https://github.com/${{ github.repository }}/releases/download/v1.0.2   # the last Electron version, to try updating from it
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: sudo apt-get update -q && sudo apt-get install -y -q nsis
-      - run: npm ci
-      - run: node build.js all
-      - name: Sign the Mac app and pack its installer
-        run: |
-          curl -sSfL -o /tmp/rc.tgz "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
-          mkdir /tmp/rc && tar xzf /tmp/rc.tgz -C /tmp/rc --strip-components 1
-          /tmp/rc/rcodesign sign "out/Lily Planner-darwin-arm64/Lily Planner.app"
-          python3 mac-installer.py "out/Lily Planner-darwin-arm64" out/Lily-Planner-Mac.pkg "$(node -p "require('./package.json').version")"
-      - name: Windows installer
-        run: makensis -V2 -DVER="$(node -p "require('./package.json').version")" installer.nsi
+      - run: npm ci --include=dev
+      - run: node build.js
+      - run: curl -sSfL -o electron.pkg "$OLD/Lily-Planner-Mac.pkg"
+      - run: bash shell/mac/test.sh out/Lily-Planner-Mac.pkg out/Lily-Planner-Mac.pkg electron.pkg
       - uses: actions/upload-artifact@v4
-        with:
-          name: installers
-          path: |
-            out/Lily-Planner-Mac.pkg
-            out/Lily Planner Setup.exe
-          if-no-files-found: error
-          compression-level: 0
-  try-on-mac:
-    needs: build
-    runs-on: macos-15
-    timeout-minutes: 15
+        if: always()
+        with: { name: mac-test, path: out/test }
+      - uses: actions/upload-artifact@v4
+        with: { name: installers-mac, path: out/Lily-Planner-Mac.pkg, if-no-files-found: error, compression-level: 0 }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: powershell } }
     steps:
-      - uses: actions/download-artifact@v4
-        with: { name: installers }
-      - run: sudo installer -verbose -pkg Lily-Planner-Mac.pkg -target /
-      - run: codesign --verify --deep --strict --verbose=2 "/Applications/Lily Planner.app"
-      - name: Open it and check that it stays open
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --include=dev
+      - run: node build.js
+      - name: Pack the installer
         run: |
-          open -a "/Applications/Lily Planner.app"
-          sleep 15
-          pgrep -x "Lily Planner"
-          ls "$HOME/Library/Application Support/Lily Planner"
+          $ErrorActionPreference = 'Stop'
+          curl.exe -sSfL -o nsis.zip "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip"
+          if ((Get-FileHash nsis.zip).Hash -ne 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1') { throw 'NSIS does not match its checksum' }
+          Expand-Archive nsis.zip nsis
+          & nsis/nsis-3.11/makensis.exe -V2 "-DVER=$((Get-Content package.json | ConvertFrom-Json).version)" installer.nsi
+          if ($LASTEXITCODE) { throw 'makensis failed' }
+      - name: Update from the Electron version, open it, then uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "$env:LOCALAPPDATA\Programs\Lily Planner"; $exe = "$dir\Lily Planner.exe"; $plans = "$env:APPDATA\Lily Planner\Local Storage\leveldb"
+          curl.exe -sSfL -o old.exe "$env:OLD/Lily.Planner.Setup.exe"
+          Start-Process .\old.exe /S -Wait
+          Start-Process $exe; Start-Sleep 20
+          if (!(Test-Path $plans)) { throw 'The old version saved nothing' }
+          Start-Process '.\out\Lily Planner Setup.exe' /S -Wait
+          Get-ChildItem $dir | Format-Table Length, Name
+          if ((Get-Item $exe).VersionInfo.FileVersion -ne (Get-Content package.json | ConvertFrom-Json).version) { throw 'Not updated' }
+          if (Test-Path "$dir\resources.pak") { throw 'Electron files were left behind' }
+          Start-Process $exe; Start-Sleep 20
+          if (!(Get-Process 'Lily Planner' -ErrorAction SilentlyContinue)) { throw 'It did not stay open' }
+          Start-Process "$dir\Uninstall.exe" "/S _?=$dir" -Wait
+          if (Test-Path $exe) { throw 'Not uninstalled' }
+          if (!(Test-Path "$env:LOCALAPPDATA\Lily Planner")) { throw 'Uninstalling removed the saved plans' }
+          if (!(Test-Path $plans)) { throw 'The old plans are gone' }
+      - uses: actions/upload-artifact@v4
+        with: { name: installers-windows, path: out/Lily Planner Setup.exe, if-no-files-found: error, compression-level: 0 }
