@@ -1,14 +1,15 @@
-// Takes a picture of every planner screen:  node test/looks/shoot.mjs <planner folder> <output folder> [chromium | webkit | safari]
+// Takes a picture of every planner screen:  node test/looks/shoot.mjs <planner folder> <output folder> [chromium | webkit | electron | app]
 // The folder is a built planner: `node build.js app`, then app/planner. ONLY=<regular expression> keeps matching pictures only, PW=<file URL of another playwright> tries an older browser.
-// chromium and webkit need `npm i --no-save playwright` and `npx playwright install`; safari needs a Mac and `sudo safaridriver --enable`.
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
+// chromium and webkit need `npm i --no-save playwright` and `npx playwright install`. electron and app need a Mac: see mac.sh.
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawn, execFileSync } from 'node:child_process'; import { createInterface } from 'node:readline'; import { createRequire } from 'node:module';
 import screens from './screens.mjs';
 const [root, out, kind = 'webkit'] = process.argv.slice(2), here = import.meta.dirname, only = new RegExp(process.env.ONLY || '.'), wait = ms => new Promise(r => setTimeout(r, ms));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', woff2: 'font/woff2', png: 'image/png' };
 fs.mkdirSync(out, { recursive: true });
+const withSetup = h => h.replace('<script src="images.js">', () => '<script src="setup.js"></script><script src="images.js">').replace("script-src 'self'", "script-src 'self' 'unsafe-eval'");   // drive.swift runs its steps through eval
 const server = http.createServer((q, r) => {
   const p = new URL(q.url, 'http://x').pathname, f = p === '/setup.js' ? path.join(here, 'setup.js') : path.join(root, path.normalize(p)); if (!fs.existsSync(f)) return r.writeHead(404).end();
-  let b = fs.readFileSync(f); if (p === '/index.html') b = String(b).replace('<script src="images.js">', () => '<script src="setup.js"></script><script src="images.js">').replace("script-src 'self'", "script-src 'self' 'unsafe-eval'");   // safari mode runs its steps through eval
+  let b = fs.readFileSync(f); if (p === '/index.html') b = withSetup(String(b));
   r.writeHead(200, { 'content-type': TYPES[path.extname(f).slice(1)] || 'application/octet-stream' }).end(b);
 }).listen(0); await new Promise(r => server.once('listening', r));
 const URL_ = `http://127.0.0.1:${server.address().port}/index.html`;
@@ -19,29 +20,38 @@ async function playwright() {
   p.on('pageerror', e => console.log('PAGE ERROR', e.message)); p.on('console', m => m.type() === 'error' && console.log('CONSOLE', m.text()));
   return { run: js => p.evaluate(js), png: () => p.screenshot(), size: (w, h) => p.setViewportSize({ width: w, height: h }), open: u => p.goto(u), press: k => p.keyboard.press(k), move: (x, y) => p.mouse.move(x, y, { steps: 4 }), down: () => p.mouse.down(), up: () => p.mouse.up(), end: () => b.close(), name: `${kind} ${b.version()}` };
 }
-async function safari() {                               // real Safari, through the driver that comes with macOS
-  const port = 4456, proc = process.env.DRIVER ? null : spawn('safaridriver', ['-p', port], { stdio: 'inherit' }), base = process.env.DRIVER || `http://127.0.0.1:${port}`; let s = '';
-  const call = async (m, u, b) => { const r = await fetch(base + s + u, { method: m, ...(b ? { body: JSON.stringify(b), headers: { 'content-type': 'application/json' } } : {}) }), v = (await r.json()).value; if (v?.error) throw Error(`${v.error}: ${v.message}`); return v; };
-  for (let i = 0; i < 40; i++) try { await call('GET', '/status'); break; } catch { await wait(250); }
-  const v = await call('POST', '/session', { capabilities: { alwaysMatch: { browserName: process.env.DRIVER ? 'chrome' : 'safari', ...(process.env.CAPS ? JSON.parse(process.env.CAPS) : {}) } } }); s = '/session/' + v.sessionId;
-  const mouse = (...a) => call('POST', '/actions', { actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: a }] }), KEY = { Tab: '\uE004', Escape: '\uE00C' };
-  const run = js => call('POST', '/execute/async', { script: `const done=arguments[0];Promise.resolve().then(()=>(0,eval)(${JSON.stringify(js)})).then(v=>done({v:v===undefined?null:JSON.parse(JSON.stringify(v)??'null')}),e=>done({e:String(e)}))`, args: [] }).then(r => { if (r.e) throw Error(r.e); return r.v; });
-  return { run, png: async () => Buffer.from(await call('GET', '/screenshot'), 'base64'), open: u => call('POST', '/url', { url: u }), name: `safari ${v.capabilities.browserVersion}`,
-    async size(w, h) { for (let i = 0, a = 0, b = 0; i < 4; i++) { await call('POST', '/window/rect', { width: w + a, height: h + b }); await wait(200); const [iw, ih] = await run('[innerWidth,innerHeight]'); if (iw === w && ih === h) return; a += w - iw; b += h - ih; } console.log(`Could not make the page ${w} x ${h}`); },
-    press: k => call('POST', '/actions', { actions: [{ type: 'key', id: 'keys', actions: [{ type: 'keyDown', value: KEY[k] || k }, { type: 'keyUp', value: KEY[k] || k }] }] }),
-    move: (x, y) => mouse({ type: 'pointerMove', duration: 60, x: Math.round(x), y: Math.round(y) }), down: () => mouse({ type: 'pointerDown', button: 0 }), up: () => mouse({ type: 'pointerUp', button: 0 }), end: async () => { await call('DELETE', ''); proc?.kill(); } };
+// The two Mac apps themselves, photographed by macOS with their title bars. Both show the planner from its own folder, so setup.js goes in there.
+const HOME = 'planner://lily/index.html', photo = id => { const f = path.join(out, '.tmp.png'); execFileSync('screencapture', ['-x', '-o', '-l' + id, f]); return fs.readFileSync(f); }, data = fs.mkdtempSync(path.join(os.tmpdir(), 'looks-'));
+function prepare() { fs.copyFileSync(path.join(here, 'setup.js'), path.join(root, 'setup.js')); const f = path.join(root, 'index.html'), h = fs.readFileSync(f, 'utf8'); if (!h.includes('setup.js')) fs.writeFileSync(f, withSetup(h)); }
+async function electron() {                             // <planner folder> is app/planner of a v1.0.2 checkout
+  prepare(); const { _electron } = await import(process.env.PW || 'playwright'), old = path.resolve(root, '../..'), a = await _electron.launch({ executablePath: createRequire(old + '/x.js')('electron'), args: [path.join(old, 'app')], env: { ...process.env, LILY_DATA: data } }), p = await a.firstWindow();
+  p.on('pageerror', e => console.log('PAGE ERROR', e.message)); p.on('console', m => m.type() === 'error' && console.log('CONSOLE', m.text())); await p.waitForLoadState();
+  const id = await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMediaSourceId().split(':')[1]);
+  return { run: js => p.evaluate(js), png: () => photo(id), size: (width, height) => a.evaluate(({ BrowserWindow }, b) => BrowserWindow.getAllWindows()[0].setBounds(b), { x: 40, y: 40, width, height }), open: u => p.goto(u), press: k => p.keyboard.press(k), move: (x, y) => p.mouse.move(x, y, { steps: 4 }), down: () => p.mouse.down(), up: () => p.mouse.up(), end: () => a.close(), home: HOME, name: 'electron ' + await a.evaluate(() => process.versions.electron) + ', scale ' + await p.evaluate('devicePixelRatio') };
 }
-const D = await (kind === 'safari' ? safari() : playwright()); console.log(D.name);
+async function app() {                                  // <planner folder> is inside the copy of the app that mac.sh builds with drive.swift
+  prepare(); const proc = spawn(path.resolve(root, '../../MacOS/Lily Planner'), { env: { ...process.env, LILY_DATA: data, LILY_OLD: path.join(data, 'none') }, stdio: ['pipe', 'pipe', 'inherit'] }), waiting = []; let x = 0, y = 0, how = 'real';
+  createInterface(proc.stdout).on('line', l => l.startsWith('LILY ') && waiting.shift()?.(JSON.parse(l.slice(5)))); proc.on('exit', c => waiting.forEach(f => f({ e: 'The app closed, ' + c })));
+  const answer = () => new Promise((ok, no) => { const t = setTimeout(() => no(Error('No answer')), 40000); waiting.push(r => { clearTimeout(t); r.e ? no(Error(r.e)) : ok(r); }); }), say = (...c) => { const r = answer(); proc.stdin.write(JSON.stringify(c.map(String)) + '\n'); return r; };
+  const first = await answer(), run = async js => JSON.parse((await say('run', js)).v), mouse = what => say('mouse', what, x, y, how);
+  const D = { run, png: () => photo(first.id), size: (w, h) => say('size', w, h), press: k => say('key', k), down: () => mouse('down'), up: () => mouse('up'), end: () => proc.kill('SIGKILL'), home: HOME, name: JSON.stringify(first), extra: async () => (await say('windows')).v,
+    open: u => { fs.rmSync(path.join(data, 'Library/Application Support/com.lilyplanner.app/backup'), { recursive: true, force: true }); return say('open', u); },
+    async move(nx, ny) { const [a, b] = [x, y]; for (let i = 1; i <= 4; i++) { x = a + (nx - a) * i / 4; y = b + (ny - b) * i / 4; await mouse('move'); } } };
+  await D.size(1204, 650); await run(`addEventListener('mousemove',()=>window.__felt=1)`); await D.move(600, 300); if (!await run('window.__felt')) how = 'soft'; D.name += ', mouse ' + how; return D;
+}
+const D = await ({ electron, app }[kind] || playwright)(); console.log(D.name);
 
 // waits for the springs and pictures, ends every animation that ends, and holds the endless ones at their first frame
 const SETTLE = `(async o=>{await document.fonts.ready;for(let k=0;k<3;k++){for(let i=0;i<80&&(ticking&&!document.body.classList.contains('moving')||!$('#bg').dataset.on);i++)await new Promise(r=>setTimeout(r,25));if(!o.toast)$('#toast').classList.remove('up');await new Promise(r=>setTimeout(r,90));document.getAnimations().forEach(a=>{const t=a.effect.getComputedTiming();if(t.endTime===Infinity){a.pause();a.currentTime=0}else try{a.finish()}catch{}});await new Promise(r=>setTimeout(r,40))}})`;
-const done = {}, d = {
+// where every visible piece of text and control sits, for finding what moved
+const BOXES = `[...document.querySelectorAll('body *')].filter(e=>(e.matches('input,select,textarea,button,svg')||[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim()))&&!e.closest('defs,option,script,style')&&e.checkVisibility({opacityProperty:true,visibilityProperty:true})).map(e=>{const g=document.createRange();g.selectNodeContents(e);const r=e.matches('input,select,textarea,button,svg')?e.getBoundingClientRect():g.getBoundingClientRect(),c=getComputedStyle(e);return [e.tagName+(e.id&&'#'+e.id)+'.'+(e.className.baseVal??e.className),e.tagName==='SELECT'?e.value:e.textContent.trim().slice(0,30),...[r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10),c.fontSize+' '+c.fontWeight+' '+c.color]})`;
+const done = {}, boxes = {}, d = {
   wait, run: D.run, press: D.press, size: async (w, h) => { await D.size(w, h); await wait(150); },
-  async load(q = '') { await D.open(URL_); await D.run('localStorage.clear()'); await D.open(URL_ + q); await wait(500); },
-  async shot(name, o = {}) { if (!o.still) await D.run(`${SETTLE}(${JSON.stringify(o)})`); if (!only.test(name)) return; fs.writeFileSync(path.join(out, name + '.png'), await D.png()); done[name] = await D.run(`[$('#scroll').scrollHeight-$('#scroll').clientHeight,document.documentElement.scrollHeight-innerHeight,$$('.w .body').filter(b=>b.scrollHeight>b.clientHeight+1).map(b=>b.closest('.w').dataset.w)]`); },
+  async load(q = '') { const u = D.home || URL_; await D.open(u); await D.run('localStorage.clear()'); await D.open(u + q); await wait(500); },
+  async shot(name, o = {}) { if (!o.still) await D.run(`${SETTLE}(${JSON.stringify(o)})`); if (!only.test(name)) return; fs.writeFileSync(path.join(out, name + '.png'), await D.png()); boxes[name] = await D.run(BOXES); const x = await D.extra?.(); if (x?.length) { console.log('WINDOW OF ITS OWN', name, x); execFileSync('screencapture', ['-x', path.join(out, name + '-screen.png')]); } done[name] = await D.run(`[$('#scroll').scrollHeight-$('#scroll').clientHeight,document.documentElement.scrollHeight-innerHeight,$$('.w .body').filter(b=>b.scrollHeight>b.clientHeight+1).map(b=>b.closest('.w').dataset.w)]`); },
   async hover(s) { const [x, y] = await D.run(`${FIND}(${JSON.stringify(s)})`); await D.move(x, y); },
   async click(s) { await d.hover(s); await D.down(); await D.up(); },
   async drag(s, dx, dy, held) { const [x, y] = await D.run(`${FIND}(${JSON.stringify(s)})`); await D.move(x, y); await D.down(); await D.move(x + 12, y + 6); await D.move(x + dx, y + dy); await wait(700); await held(); await D.up(); await wait(300); }
 };
 try { await screens(d); } catch (e) { console.log('STOPPED', e); process.exitCode = 1; }
-fs.writeFileSync(path.join(out, 'overflow.json'), JSON.stringify(done, null, 1)); console.log(Object.keys(done).length, 'pictures in', out); await D.end(); server.close();
+fs.writeFileSync(path.join(out, 'overflow.json'), JSON.stringify(done, null, 1)); fs.writeFileSync(path.join(out, 'boxes.json'), JSON.stringify(boxes)); fs.rmSync(path.join(out, '.tmp.png'), { force: true }); console.log(Object.keys(done).length, 'pictures in', out); await D.end(); server.close();

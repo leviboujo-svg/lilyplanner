@@ -1,0 +1,30 @@
+name: Mac looks
+on:
+  push: { branches: [mac-looks] }
+permissions:
+  contents: read
+concurrency: { group: mac-looks, cancel-in-progress: true }
+jobs:
+  looks:
+    strategy: { fail-fast: false, matrix: { screen: [plain, retina] } }
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: v1.0.2, path: orig }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --include=dev && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --no-save playwright
+      - run: cd orig && npm ci --include=dev
+      - run: node build.js
+      - if: matrix.screen == 'retina'
+        run: |
+          clang -fobjc-arc -framework AppKit -framework CoreGraphics -Wl,-undefined,dynamic_lookup -o /tmp/retina test/looks/retina.m
+          (/tmp/retina > /tmp/retina.log 2>&1 &) ; sleep 8; cat /tmp/retina.log; system_profiler SPDisplaysDataType
+      - run: bash test/looks/mac.sh orig out/looks
+      - if: always()
+        run: screencapture -x out/looks/end.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "looks-${{ matrix.screen }}", path: out/looks }

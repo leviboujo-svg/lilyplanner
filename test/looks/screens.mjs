@@ -34,9 +34,9 @@ export default async function screens(d) {
   await press('Tab'); for (const [n, s] of [['tab', '#tabs button:nth-of-type(2)'], ['input', '#f-task'], ['tick', '.box'], ['pin', '.pin'], ['corner', '.size[data-e=se]'], ['habit', '.hab'], ['select', '#f-tk']]) await focus(n, s);
   await act('hadd'); await shot('habit-new'); await act('hadd'); await act('hedit'); await shot('habit-edit'); await over('habit-square', 'button.sq:nth-of-type(3)'); await act('hedit');
   for (const k of ['plan', 'count']) await act('more', `[data-k=${k}]`); await run(`$('#f-dd').value='2027-04-02'`); await shot('forms-today'); await hover('#top h1');
-  await run(`$('#f-dd').click()`); await shot('pick-date'); await over('pick-day', '#pick .mo button:nth-of-type(9)'); await press('Escape');
-  await run(`$('#f-bt').click()`); await shot('pick-time'); await over('pick-hour', '#pick .hrs button:nth-child(3)'); await press('Escape');
-  await d.click('#f-tk'); await shot('select-test'); await over('select-option', '#f-tk option:nth-child(3)').catch(() => { }); await press('Escape');
+  await d.click('#f-dd'); await shot('pick-date'); await over('pick-day', '#pick .mo button:nth-of-type(9)'); await press('Escape');
+  await d.click('#f-bt'); await shot('pick-time'); await over('pick-hour', '#pick .hrs button:nth-child(3)'); await press('Escape');
+  await d.click('#f-tk'); await shot('select-test'); await over('select-option', await run(`$('#pick.menu')?'#pick.menu button:nth-child(3)':'#f-tk option:nth-child(3)'`)).catch(() => { }); await press('Escape');
   await run(`tell('Start with the smallest one. Five minutes counts, and you can stop after that.',[['Low energy','energy','low'],['Replan','replan']])`); await shot('coach');
   await act('energy', '[data-v=great]'); await act('day', '[data-n="1"]'); await wait(1000); await shot('tomorrow'); await act('now'); await act('task', '[data-id=t2]'); await wait(1000); await shot('ticked'); await act('task', '[data-id=t2]');
   await run(`toast('Backup text copied')`); await shot('toast', { toast: true });
@@ -49,7 +49,7 @@ export default async function screens(d) {
 
   // Month and Goals
   await tab('month'); await over('calendar-day', '.cd:nth-of-type(12)'); await over('routine', '[data-w=routine] li'); await act('more', '[data-k="s:x1"]'); await act('more', '[data-k=routine]'); await hover('#top h1'); await shot('forms-month');
-  await run(`$('#f-sd').click()`); await shot('pick-date-min'); await press('Escape');
+  await d.click('#f-sd'); await shot('pick-date-min'); await press('Escape');
   for (const [n, s] of [['kind', '#f-sk'], ['weekday', '#f-rd'], ['split', '[data-w=split] li:last-child select']]) { await d.click(s); await shot('select-' + n); await press('Escape'); }
   await act('week', ':nth-of-type(12)'); await shot('week'); await run(`draw('cal')`); await act('mback');
   await tab('goals'); await over('goal-step', '.goal .tick'); await act('more', '[data-k=goal]'); await act('more', '[data-k="g:g1"]'); await run(`$('#f-ck-a')&&($('#f-ck-a').value='Slept well')`); await hover('#top h1'); await shot('forms-goals'); await focus('textarea', '#f-goal');
