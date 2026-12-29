@@ -20,11 +20,11 @@ jobs:
           $ErrorActionPreference = 'Stop'
           curl.exe -sSfL -o old.exe "https://github.com/${{ github.repository }}/releases/download/v1.0.2/Lily.Planner.Setup.exe"
           Start-Process .\old.exe /S -Wait
-          python ci/variants.py
           $a = @("electron=$env:LOCALAPPDATA\Programs\Lily Planner\Lily Planner.exe")
-          foreach ($v in 'base', 'early', 'script', 'both', 'gpusb') { & ci/mk.ps1 "$PWD\ci\$v.cs" $v; $a += "$v=$PWD\out\$v\Lily Planner.exe" }
+          foreach ($v in 'base') { & ci/mk.ps1 "$PWD\ci\$v.cs" $v; $a += "$v=$PWD\out\$v\Lily Planner.exe" }
+          $a += "new=$PWD\out\win\Lily Planner.exe"
           & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:System.Drawing.dll /out:bench.exe ci\bench.cs
-          $env:DW = '1500'; & .\bench.exe 12 $a
+          $env:DW = '1500'; & .\bench.exe 24 $a
       - name: test.ps1
         if: always()
         run: powershell -NoProfile -ExecutionPolicy Bypass -File shell/win/test.ps1; exit $LASTEXITCODE
