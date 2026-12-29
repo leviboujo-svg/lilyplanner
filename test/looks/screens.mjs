@@ -8,7 +8,7 @@ export default async function screens(d) {
   // typing a date. note() keeps the answers in notes.json, which should be the same in every browser
   const dates = async () => {
     const v = n => d.note(n, `[$('#f-sd').value,$('#f-sd').checkValidity(),document.activeElement.id||document.activeElement.textContent,!!$('#pick'),S.school.map(x=>x.n+x.due)]`), keys = async s => { for (const k of s) await press(k); }, blank = async () => { await run(`document.activeElement.blur();$('#f-sd').value='';$('#f-sd').dispatchEvent(new Event('input',{bubbles:true}))`); await d.click('#f-sd'); await press('Escape'); };
-    await v('half typed'); await keys(['1', '2', '0', '2']); await v('year 0202'); await keys(['7']); await v('0512 2027'); await shot('date-full');
+    await v('half typed'); await keys(['1', '2', '2', '0', '2']); await v('year 0202'); await keys(['7']); await v('0512 2027'); await shot('date-full');
     await run(`document.activeElement.blur()`); await shot('date-blurred'); await d.click('#f-sd'); await shot('date-again'); await press('Escape'); await keys(['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Backspace']); await v('month cleared'); await shot('date-cleared');
     await keys(['ArrowUp', 'ArrowUp', '/', '3', '1']); await v('February 31'); await keys(['ArrowLeft', '9']); await v('February 9, before today'); await run(`document.activeElement.blur()`); await shot('date-early');
     await blank(); await v('emptied'); await run(`$('#f-sn').value='Typed essay'`); await press('Enter'); await v('Enter with no date'); await shot('date-none');

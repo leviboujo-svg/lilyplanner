@@ -396,20 +396,20 @@ if (CSS.supports('hanging-punctuation', 'first')) {
   const field = e => e.target.matches?.('input[type=date]') && e.target;
   const home = {}; document.fonts.load('14px Figtree').then(() => show(document.documentElement, home));
   listen('pointerdown', e => { const el = field(e); if (!el) return; const s = read(el), x = e.clientX - el.getBoundingClientRect().left - 9; s.at = Math.max(0, (s.spots || home.spots || []).findIndex(p => x >= p[0] && x < p[0] + p[1])); s.fresh = s.down = true; show(el, s); }, true);
-  listen('focusin', e => { const el = field(e); if (!el) return; const s = read(el); if (!s.down) s.at = 0; s.fresh = true; show(el, s); });
+  listen('focusin', e => { const el = field(e); if (!el) return; if (el.ymd?.busy) return; const s = read(el); if (!s.down) s.at = 0; s.fresh = true; show(el, s); });
   listen('focusout', e => { const el = field(e); if (el?.ymd) el.ymd.down = false; });
   listen('input', e => { const el = field(e); if (el) show(el, read(el)); });
   listen('keydown', e => {
     const el = field(e); if (!el || e.metaKey || e.ctrlKey || e.altKey) return;
     const s = read(el), k = order[s.at], [, len, max] = PART[k], go = n => { s.at = clamp(n, 0, 2); s.fresh = true; }, up = { ArrowUp: 1, ArrowDown: -1 }[e.key], side = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (/^\d$/.test(e.key)) { const t = (s.fresh ? '' : s[k]) + e.key, full = t.length >= len || t * 10 > max; s.fresh = false; s[k] = full && len === 2 ? String(clamp(+t, 1, max)) : t; if (full) go(s.at + 1); }
+    if (/^\d$/.test(e.key)) { let t = ((s.fresh ? '' : s[k]) + e.key).slice(-len); if (+t > max) t = e.key; const full = t.length >= len || t * 10 > max; s.fresh = false; s[k] = full && len === 2 ? String(clamp(+t, 1, max)) : t; if (full && s.at < 2) go(s.at + 1); }
     else if (side) go(s.at + side);
     else if (up) { s[k] = String(s[k] ? (s[k] - 1 + up + max) % max + 1 : k === 'year' ? day(today()).getFullYear() : up > 0 ? 1 : max); s.fresh = true; }
     else if (e.key === 'Backspace' || e.key === 'Delete') { s[k] = ''; s.fresh = true; }
     else if (/^[/.,-]$/.test(e.key)) { if (!s.fresh) go(s.at + 1); }
     else if (e.key === 'Tab') { const n = s.at + (e.shiftKey ? -1 : 1); if (n >= 0 && n < 3) go(n); else { const L = [...el.form?.elements || []].filter(i => !i.disabled), to = L[L.indexOf(el) + (e.shiftKey ? -1 : 1)]; if (!to) return; e.preventDefault(); return to.focus(); } }
     else return;
-    e.preventDefault(); el.value = s.year && s.month && s.day ? `${s.year.padStart(4, '0')}-${pad(s.month)}-${pad(s.day)}` : ''; s.v = el.value; show(el, s);
+    e.preventDefault(); s.busy = true; el.value = s.year && s.month && s.day ? `${s.year.padStart(4, '0')}-${pad(s.month)}-${pad(s.day)}` : ''; s.v = el.value; s.busy = false; show(el, s);
   }, true);
   // with "always show scroll bars" Safari's is wide and nearly black. Only then, because a styled one never hides
   new ResizeObserver(() => { const l = $('#look'); if (l.offsetWidth - l.clientWidth > 4) l.classList.add('bar'); }).observe($('#look'));
