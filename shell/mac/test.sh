@@ -40,7 +40,7 @@ check "running copy was closed" gone
 check "signature" codesign --verify --deep --strict "$APP"
 check "nothing of Electron left" test ! -e "$APP/Contents/Frameworks"
 check "arm64 only" test "$(lipo -archs "$BIN")" = arm64
-check "needs macOS 13" test "$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")" = 13.0
+check "needs macOS 13.3" test "$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")" = 13.3
 check "receipt" pkgutil --pkg-info com.lilyplanner.app.pkg
 codesign -dv "$APP" 2>&1 | grep -E 'Identifier|Signature'; ls -lh "$APP/Contents/Resources"
 
@@ -88,6 +88,7 @@ run reinstall "$ASK"; check "survives a new version" is 'r=={"mark":"three","pic
 find "$D" -type f | sed "s|$D/||" | head -40; ls "$D/Library/Application Support/com.lilyplanner.app/backup"
 rm -rf "$D/Library/WebKit"; run cleared "$ASK"; check "comes back if WebKit clears it" is 'r=={"mark":"three","pic":400026}'
 run cleared2 "$ASK"; check "and stays" is 'r=={"mark":"three","pic":400026}'
+run halfway 'await Pics.del("vtest"); localStorage.setItem("lily-planner-2027-pics", 1); return 1;' >/dev/null; run halfway2 "$ASK"; check "an interrupted restore is finished" is 'r=={"mark":"three","pic":400026}'
 check "old folder still untouched" test "$before" = "$(sum "$LILY_OLD")"
 
 echo "== window and mouse"

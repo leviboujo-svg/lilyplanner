@@ -4,7 +4,7 @@ A 2027 planner for Mac and Windows. The current version is **1.1.0**.
 
 ## Download
 
-- **Mac** (macOS 13 or later, Apple chip): [Lily-Planner-Mac.pkg](https://github.com/leviboujo-svg/lilyplanner/releases/latest/download/Lily-Planner-Mac.pkg). If the Mac blocks it, go to System Settings > Privacy & Security and choose **Open Anyway**.
+- **Mac** (macOS 13.3 or later, Apple chip): [Lily-Planner-Mac.pkg](https://github.com/leviboujo-svg/lilyplanner/releases/latest/download/Lily-Planner-Mac.pkg). If the Mac blocks it, go to System Settings > Privacy & Security and choose **Open Anyway**.
 - **Windows**: get the `.exe` file from the [latest release](https://github.com/leviboujo-svg/lilyplanner/releases/latest).
 - Older versions are on the [Releases](https://github.com/leviboujo-svg/lilyplanner/releases) page.
 

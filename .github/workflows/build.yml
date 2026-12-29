@@ -35,6 +35,7 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci --include=dev
       - run: node build.js
+      - run: node test/old/app.js
       - name: Pack the installer
         run: |
           $ErrorActionPreference = 'Stop'

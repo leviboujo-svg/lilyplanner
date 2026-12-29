@@ -129,7 +129,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     // ---- a second copy of the plans, which bridge.js puts back if WebKit ever clears its own ----
     func backUp() async {
         let js = """
-        const s = localStorage.getItem(key); if (!s || !(await indexedDB.databases()).some(d => d.name === key)) return [s, null, null];
+        const s = localStorage.getItem(key); if (!s || localStorage.getItem(key + '-pics') || !(await indexedDB.databases()).some(d => d.name === key)) return [s, null, null];
         const wait = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), db = await wait(indexedDB.open(key));
         try { const o = db.transaction('pics').objectStore('pics'), [k, v] = await Promise.all([wait(o.getAllKeys()), wait(o.getAll())]), sign = k.map((n, i) => n + ':' + v[i].length + ':' + v[i].slice?.(-24)).join();
           return [s, sign, sign === seen ? null : JSON.stringify(Object.fromEntries(k.map((n, i) => [n, v[i]])))]; } finally { db.close(); }

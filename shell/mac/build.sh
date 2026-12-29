@@ -6,7 +6,7 @@ V=${1:?version}; HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." &&
 [ -f app/planner/index.html ] || { echo "Run 'node build.js app' first"; exit 1; }
 APP="out/mac/Lily Planner.app"; C="$APP/Contents"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 rm -rf out/mac out/Lily-Planner-Mac.pkg; mkdir -p "$C/MacOS" "$C/Resources"
-swiftc -Osize -wmo -swift-version 5 -target arm64-apple-macos13.0 -Xlinker -dead_strip -o "$C/MacOS/Lily Planner" "$HERE/main.swift"
+swiftc -Osize -wmo -swift-version 5 -target arm64-apple-macos13.3 -Xlinker -dead_strip -o "$C/MacOS/Lily Planner" "$HERE/main.swift"
 strip -x "$C/MacOS/Lily Planner"
 sed "s/VERSION/$V/" "$HERE/Info.plist" > "$C/Info.plist"; plutil -lint -s "$C/Info.plist"
 cp -R app/planner "$C/Resources/"; cp "$HERE/bridge.js" "$C/Resources/"

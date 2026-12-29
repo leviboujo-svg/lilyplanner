@@ -18,11 +18,12 @@
   new MutationObserver((_, o) => { if (document.body) { document.body.classList.add('mac'); o.disconnect(); } }).observe(document.documentElement, { childList: true });
 
   // If WebKit has cleared the saved plans, put the app's own second copy back before the planner looks for them.
-  const key = 'lily-planner-2027', get = n => { const q = new XMLHttpRequest(); q.open('GET', '/backup/' + n + '.json', false); q.send(); return q.status === 200 ? q.responseText : null; };
+  const key = 'lily-planner-2027', half = key + '-pics', get = n => { const q = new XMLHttpRequest(); q.open('GET', '/backup/' + n + '.json', false); q.send(); return q.status === 200 ? q.responseText : null; };
   try {
-    if (localStorage.getItem(key)) return;
+    if (localStorage.getItem(key) && !localStorage.getItem(half)) return;   // half: the pictures were still being put back when the app closed
     const plans = get('plans'), pics = plans && JSON.parse(get('pics')); if (!plans) return;
-    localStorage.setItem(key, plans);
-    if (pics) { const r = indexedDB.open(key, 1); r.onupgradeneeded = () => { const o = r.result.createObjectStore('pics'); for (const k in pics) o.put(pics[k], k); }; r.onsuccess = () => r.result.close(); }
+    if (pics) localStorage.setItem(half, 1);
+    if (!localStorage.getItem(key)) localStorage.setItem(key, plans);
+    if (pics) { const r = indexedDB.open(key, 1); r.onupgradeneeded = () => r.result.createObjectStore('pics'); r.onsuccess = () => { const db = r.result, t = db.transaction('pics', 'readwrite'), o = t.objectStore('pics'); for (const k in pics) o.put(pics[k], k); t.oncomplete = () => { localStorage.removeItem(half); db.close(); }; }; }
   } catch { }
 })();
