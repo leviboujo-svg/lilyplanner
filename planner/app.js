@@ -120,7 +120,7 @@ const W = {
 Object.assign(W, Study.W);
 // the date, big, in the corner of every page; Study has its own even bigger one
 function headline() {
-  const h = $('#top h1'), study = S.tab === 'study', put = o => { h.textContent = study ? 'Lily Planner' : say(today(), o); }, tight = () => h.scrollWidth > $('#tabs').getBoundingClientRect().left - h.getBoundingClientRect().left - 12;
+  const h = $('#top h1'), study = S.tab === 'study', put = o => { h.textContent = study ? 'Lily Planner' : say(today(), o); }, tight = () => h.scrollWidth > $('#tabs').getBoundingClientRect().left - h.getBoundingClientRect().left - 11;
   const small = { weekday: 'short', ...SHORT }; if (innerWidth <= 700) return put(small); put(); if (tight()) put({ weekday: 'short', ...LONG }); if (tight()) put(small);
 }
 
@@ -359,13 +359,14 @@ listen('input', e => { if (e.target.id === 'glass') { S.look.glass = +e.target.v
 let pick = null;
 function unpick(back) { if (!pick) return; const { el, box } = pick; pick = null; box.remove(); el.classList.remove('picking'); if (back) el.focus({ preventScroll: true }); }
 function picker(el) {
-  if (pick?.el === el) return; unpick(); const date = el.type === 'date', box = make('div', { id: 'pick', role: 'dialog', ariaLabel: date ? 'Pick a date' : 'Pick a time' });
+  if (pick?.el === el) return; unpick(); const date = el.type === 'date', menu = el.matches('select'), box = make('div', { id: 'pick', role: 'dialog', ariaLabel: menu ? 'Pick one' : date ? 'Pick a date' : 'Pick a time' }); if (menu) { box.className = 'menu'; box.style.minWidth = el.offsetWidth + 'px'; }
   pick = { el, box, m: date ? (el.value || el.min || today()).slice(0, 8) + '01' : null }; el.classList.add('picking'); document.body.append(box); fillPick();
-  const r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, below = r.bottom + 7 + h < innerHeight - 6, x = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8);
-  box.style.left = x + 'px'; box.style.top = Math.max(8, below ? r.bottom + 7 : r.top - h - 7) + 'px'; box.style.setProperty('--ox', r.left + r.width / 2 - x + 'px'); box.style.setProperty('--oy', below ? '0' : '100%');
+  const r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, far = menu ? 5 : 7, below = r.bottom + far + h < innerHeight - 6, x = clamp(menu ? r.left : r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8);
+  box.style.left = x + 'px'; box.style.top = Math.max(8, below ? r.bottom + far : r.top - h - far) + 'px'; box.style.setProperty('--ox', r.left + r.width / 2 - x + 'px'); box.style.setProperty('--oy', below ? '0' : '100%');
 }
 function fillPick() {
   const { el, box, m } = pick, B = (d, label, on, extra = '', cls = '') => `<button type="button" data-p="${d}" class="${on ? 'on' : ''} ${cls}" ${on ? 'aria-current="true"' : ''} ${extra}>${label}</button>`;
+  if (el.matches('select')) { box.innerHTML = [...el.options].map((o, i) => B(i, esc(o.text), o.selected)).join(''); return; }
   if (m) { const f = day(m);
     box.innerHTML = `<div class="hdr"><span class="sp">${say(m, { month: 'long', year: 'numeric' })}</span><button type="button" class="ic" data-p="<" aria-label="Month before">${I.l}</button><button type="button" class="ic" data-p=">" aria-label="Month after">${I.r}</button></div><div class="mo">${initials}${'<i></i>'.repeat(f.getDay())}${times(monthLength(f), i => { const d = m.slice(0, 8) + pad(i + 1); return B(d, i + 1, d === el.value, `${el.min && d < el.min ? 'disabled' : ''} aria-label="${say(d)}"`, d === today() ? 'td' : ''); }).join('')}</div>`; return; }
   const t = mins(el.value || '12:00'), h = t / 60 | 0, q = t % 60, pm = h >= 12;
@@ -373,13 +374,23 @@ function fillPick() {
 }
 function picked(p) {
   const { el, m } = pick, say = type => el.dispatchEvent(new Event(type, { bubbles: true })), put = v => { el.value = v; say('input'); };
+  if (el.matches('select')) { el.selectedIndex = p; say('change'); return unpick(true); }
   if (p === '<' || p === '>') { pick.m = moveMonth(m, p === '<' ? -1 : 1); return fillPick(); }
   if (m) { put(p); say('change'); return unpick(true); }
   const t = mins(el.value || '12:00'); let h = t / 60 | 0, q = t % 60; const v = +p.slice(1); if (p[0] === 'h') h = v + (h >= 12 ? 12 : 0); if (p[0] === 'm') q = v; if (p[0] === 'a') h = h % 12 + v * 12; put(hhmm(h * 60 + q)); fillPick(); $(`#pick [data-p="${p}"]`)?.focus();
   say('change'); if (!el.isConnected) unpick();
 }
 listen('pointerdown', e => { if (pick && !e.target.closest('#pick') && e.target !== pick.el) unpick(); }, true);
-listen('click', e => { const p = e.target.closest('#pick [data-p]'); if (p) { e.stopPropagation(); return picked(p.dataset.p); } if (e.target.closest('#pick')) return e.stopPropagation(); const i = e.target.closest('input[type=date],input[type=time]'); if (i && !arranging) picker(i); }, true);
+listen('click', e => { const p = e.target.closest('#pick [data-p]'); if (p) { e.stopPropagation(); return picked(p.dataset.p); } if (e.target.closest('#pick')) return e.stopPropagation(); const i = e.target.closest('input[type=date],input[type=time]'); if (i && !arranging) { e.preventDefault(); picker(i); } }, true);   // preventDefault keeps Safari's own calendar shut
+// Safari before 27 cannot style the list under a select, so there it gets one of ours.
+if (!CSS.supports('appearance', 'base-select')) {
+  listen('mousedown', e => { const i = e.target.closest('select'); if (!i || e.button) return; e.preventDefault(); if (arranging) return; if (pick?.el === i) return unpick(true); picker(i); i.focus({ preventScroll: true }); }, true);
+  listen('keydown', e => {
+    const L = $$('#pick.menu button'), at = L.indexOf(document.activeElement), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.target.matches?.('select') && (step || e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); picker(e.target); $('#pick .on')?.focus(); }
+    else if (at >= 0 && (step || /^\S$/.test(e.key))) { e.preventDefault(); (step ? L[at + step] : [...L.slice(at + 1), ...L].find(b => b.textContent.toLowerCase().startsWith(e.key.toLowerCase())))?.focus(); }
+  }, true);
+}
 listen('keydown', e => { const i = e.target.matches?.('input[type=date],input[type=time]') && e.target; if (pick && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); return unpick(true); } if (i && (e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); picker(i); $('#pick .on, #pick button')?.focus(); } else if (pick && e.key === 'Tab' && !e.target.closest('#pick')) unpick(); }, true);
 listen('submit', () => unpick(), true); listen('scroll', e => { if (pick && !e.target.closest?.('#pick')) unpick(); }, true); addEventListener('resize', () => unpick());
 

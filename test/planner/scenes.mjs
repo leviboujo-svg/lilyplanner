@@ -6,7 +6,8 @@ const tabs = ['today', 'study', 'month', 'goals'];
 export const scenes = {
   async tabs(p) {
     await p.open(plans); await p.snap('start');
-    for (const [w, h] of [[1204, 650], [1500, 900], [800, 620], [420, 560]]) { await p.page.setViewportSize({ width: w, height: h }); for (const t of tabs) { await p.tap(`[data-tab=${t}]`); await p.run(900); await p.snap(`${t} ${w}`); } }
+    for (const [w, h] of [[1204, 650], [1500, 900], [800, 620], [420, 560]]) { await p.page.setViewportSize({ width: w, height: h }); await p.page.evaluate(() => new Promise(ok => lab.real.raf(() => lab.real.raf(ok))));   // the page notices its new size on the next real frame
+      for (const t of tabs) { await p.tap(`[data-tab=${t}]`); await p.run(900); await p.snap(`${t} ${w}`); } }
     await p.snap('saved', { saved: true });
   },
   async sharp(p) { await p.open({ ...plans, look: { ...plans.look, bear: false } }); for (const t of tabs) { await p.tap(`[data-tab=${t}]`); await p.run(900); await p.snap(`${t} on a sharp screen`); } },
