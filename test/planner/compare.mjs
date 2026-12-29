@@ -40,6 +40,6 @@ if (has('--prove')) {
 } else {
   const only = arg('--only', '').split(',').filter(Boolean); let steps = 0, shots = 0, specks = 0;
   await pool(only.length ? only : Object.keys(scenes), 5, async s => { const t = Date.now(), r = await check(s, before, after); steps += r.same + r.found.length; shots += r.shots; specks += r.specks; bad += r.found.length; console.log(`${r.found.length ? 'DIFFERENT' : 'same'}  ${s}: ${r.same} steps the same, ${r.shots} pictures${r.specks ? `, ${r.specks} with noise` : ''} (${((Date.now() - t) / 1000).toFixed(0)} s)${r.found.slice(0, +arg('--show', 4)).map(f => '\n    ' + f).join('')}`); });
-  console.log(bad ? `${bad} of ${steps} steps differ. Both versions are in out/compare.` : `No differences in ${steps} steps and ${shots} pictures (${specks} with a few pixels of drawing noise).`);
+  console.log(bad ? `${bad} of ${steps} steps differ. Both versions are in ${path.relative(root, out)}.` : `No differences in ${steps} steps and ${shots} pictures (${specks} with a few pixels of drawing noise).`);
 }
 console.log(`${((Date.now() - start) / 1000).toFixed(0)} s`); await browser.close(); process.exit(bad ? 1 : 0);
