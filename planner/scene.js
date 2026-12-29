@@ -95,5 +95,33 @@ const Scene = (() => {
       s.style.cssText = `position:fixed;z-index:55;pointer-events:none;left:${x - z / 2}px;top:${y - z / 2}px;width:${z}px;height:${z}px;border-radius:9px;background:${i % 3 ? 'var(--deep)' : 'oklch(.93 .1 75)'};box-shadow:0 0 8px oklch(.9 .1 60)`;
       document.body.append(s); s.animate([{ transform: 'scale(1)' }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r + 9}px) scale(0)` }], { duration: 480 + Math.random() * 260, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => s.remove(); }
   }
+  // Frosted glass at rest (Windows only). Blurring what is behind every widget again for each step the bear takes is most of the planner's work, so once
+  // nothing moves each widget gets a small picture of its blur, and the real blur comes back before anything is drawn moving. Safari keeps the real one.
+  function frost(board, bg, scroll) {
+    const sheet = new CSSStyleSheet(), S = .25, PAD = 12; if (CSS.supports('hanging-punctuation', 'first') || !('filter' in canvas(1, 1).getContext('2d'))) return; document.adoptedStyleSheets.push(sheet);
+    let timer = 0, turn = 0, wall, on = false;
+    const live = () => { turn++; if (on) sheet.replaceSync(''); on = false; clearTimeout(timer); timer = setTimeout(rest, 350); };
+    async function rest() {
+      const id = ++turn, src = bg.style.backgroundImage.slice(5, -2), root = document.documentElement;
+      if ([root, bg, board].some(e => e.getAnimations({ subtree: e !== root }).some(a => a.playState === 'running' && a.effect.target.matches(':root,.in,#bg i')))) { timer = setTimeout(rest, 350); return; }   // a picture or its colours are still changing, or a widget is landing
+      if (!src || document.body.classList.contains('arranging') || scroll.scrollHeight > scroll.clientHeight + 1) return;   // widgets that scroll over the picture keep the real blur
+      const W = innerWidth, H = innerHeight, key = src + W + 'x' + H;
+      if (wall?.key !== key) { const im = await load(src), k = Math.max(W / im.width, H / im.height), c = canvas(Math.round(W * S), Math.round(H * S)), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.scale(c.width / W, c.height / H); g.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k); wall = { key, c }; }
+      if (id !== turn) return;
+      const ready = [], boxes = [...board.children].map(el => ({ el, r: el.getBoundingClientRect() })), css = boxes.map(({ el, r }, i) => {
+        const w = Math.ceil(r.width * S), h = Math.ceil(r.height * S), a = canvas(w, h), g = a.getContext('2d'), kx = w / r.width, ky = h / r.height; g.setTransform(kx, 0, 0, ky, -r.left * kx, -r.top * ky); g.drawImage(wall.c, 0, 0, W, H);
+        g.shadowColor = getComputedStyle(el.querySelector('.glass')).boxShadow.match(/^\w+\(.*?\)/)[0]; g.shadowBlur = 28 * S; g.shadowOffsetX = 9e3 * kx; g.shadowOffsetY = 12 * ky;
+        for (const { r: q } of boxes.slice(0, i)) { g.beginPath(); g.roundRect(q.left + 8 - 9e3, q.top + 8, q.width - 16, q.height - 16, 12); g.fill(); }   // the shadows of the widgets painted before this one
+        const b = canvas(w + PAD * 2, h + PAD * 2), m = b.getContext('2d'); for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) { m.setTransform(x ? -1 : 1, 0, 0, y ? -1 : 1, PAD + (x < 0 ? 0 : x ? 2 * w : 0), PAD + (y < 0 ? 0 : y ? 2 * h : 0)); m.drawImage(a, 0, 0); }   // a real blur mirrors what is past its edge
+        const o = canvas(w, h), f = o.getContext('2d'); f.filter = `blur(${16 * S}px) saturate(1.35)`; f.drawImage(b, -PAD, -PAD); const url = o.toDataURL(); ready.push(load(url).then(im => im.decode())); return `[data-w=${el.dataset.w}]>.in::before{content:"";position:absolute;inset:0;border-radius:20px;background:url(${url}) 0 0/100% 100%;`;
+      });
+      sheet.replaceSync(css.map(s => s + 'visibility:hidden}').join('')); on = true;   // hidden first, so the pictures are ready to draw when the blur goes
+      await Promise.all(ready); requestAnimationFrame(() => requestAnimationFrame(() => { if (id === turn) sheet.replaceSync(css.join('}') + '}.in>.glass{-webkit-backdrop-filter:none;backdrop-filter:none;will-change:backdrop-filter}'); }));
+    }
+    const eye = new MutationObserver(live), watch = () => { eye.disconnect(); eye.observe(board, { childList: true }); eye.observe(bg, { attributes: true, subtree: true }); for (const el of board.children) eye.observe(el, { attributes: true, attributeFilter: ['class', 'style'] }); };
+    new MutationObserver(watch).observe(board, { childList: true }); watch(); addEventListener('resize', live); let arranging = false;
+    new MutationObserver(() => { const now = document.body.classList.contains('arranging'); if (now !== arranging) { arranging = now; live(); } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); live();
+  }
+  addEventListener('DOMContentLoaded', () => frost(...['board', 'bg', 'scroll'].map(id => document.getElementById(id))));
   return { picture, theme, shrink, fireworks, sparkle, still };
 })();

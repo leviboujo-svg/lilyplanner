@@ -59,7 +59,8 @@ export function person(browser, files, sharp) {                 // someone using
     async value(name, f, arg) { notes.push({ name, text: JSON.stringify(await page.evaluate(f, arg), null, 1) }); },
     async snap(name, { saved = false, shot = true } = {}) {
       await pause(); const text = await page.evaluate(saved => [lab.look(), ...lab.log.splice(0), saved ? JSON.stringify(JSON.parse(localStorage.getItem('lily-planner-2027')), null, 1) : ''].join('\n'), saved);
-      notes.push({ name, text, shot: shot ? await page.screenshot({ animations: 'disabled' }) : null });
+      await page.evaluate(() => { for (const s of document.adoptedStyleSheets) s.disabled = true; });   // the live blur; glass.mjs checks the still one
+      notes.push({ name, text, shot: shot ? await page.screenshot({ animations: 'disabled' }) : null }); await page.evaluate(() => { for (const s of document.adoptedStyleSheets) s.disabled = false; });
     }
   }; return me;
 }

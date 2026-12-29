@@ -49,6 +49,8 @@ background:linear-gradient(oklch(.985 calc(.014*var(--k)) var(--hh)/calc((var(--
 .twinkle .a{animation:tw 3.2s ease-in-out infinite}.twinkle .b{animation:tw 3.2s ease-in-out -1.6s infinite}
 .party .a{animation:tw .5s infinite!important}.party .b{animation:tw .5s -.25s infinite!important}.nolights .lights{display:none}
 @keyframes tw{50%{opacity:.35}}
+/* The same slow fade in 30 steps a second, so Windows draws the window less often. Safari would do steps the slow way, so there it stays smooth */
+@supports not (font:-apple-system-body){.twinkle .lights{animation:fade 1.6s steps(6) infinite alternate}.twinkle .b{animation-delay:-1.6s}@keyframes fade{12.5%{opacity:.980}25%{opacity:.916}37.5%{opacity:.810}50%{opacity:.675}62.5%{opacity:.540}75%{opacity:.434}87.5%{opacity:.370}to{opacity:.35}}}
 .pin{position:absolute;z-index:4;left:50%;top:-13px;width:22px;height:26px;margin-left:-11px;cursor:grab;touch-action:none;transition:transform .35s var(--spring);transform-origin:50% 90%}
 .pin:hover{transform:translateY(-4px) rotate(-9deg)}.pin svg{display:block;width:100%;height:100%;filter:drop-shadow(2px 5px 3px oklch(.3 .08 var(--h)/.4))}
 .size{position:absolute;z-index:4;touch-action:none;border-radius:99px}
@@ -185,7 +187,7 @@ select::picker-icon{content:"";flex:none;width:6px;height:6px;margin:-3px 3px 0 
 option::checkmark{content:"";order:2;margin:-3px 2px 0 auto;width:5px;height:10px;border:solid var(--ink);border-width:0 2.2px 2.2px 0;rotate:42deg}}
 @supports not (appearance:base-select){select{appearance:none;cursor:pointer;text-overflow:ellipsis;--v:linear-gradient(45deg,#0000 calc(50% - 1px),var(--soft) 0 calc(50% + 1px),#0000 0);--w:linear-gradient(-45deg,#0000 calc(50% - 1px),var(--soft) 0 calc(50% + 1px),#0000 0);background:var(--v) right 12px center/6px 5px no-repeat,var(--w) right 7px center/6px 5px no-repeat,#fff9;padding-right:20px!important}select:hover{background-color:#fffd}select.picking{outline:0;background:var(--w) right 12px center/6px 5px no-repeat,var(--v) right 7px center/6px 5px no-repeat,#fff!important}}
 option,.menu button{display:flex;align-items:center;gap:10px;min-height:31px;padding:4px 11px;border-radius:11px;font-size:14px;cursor:pointer;transition:background .15s}option:hover,option:focus-visible,.menu button:hover,.menu button:focus-visible{background:var(--tint);outline:0}option:checked{background:linear-gradient(#fff7,#fff0),var(--pink);font-weight:600}
-#pick.menu{display:grid;padding:6px;border-radius:17px;max-height:290px;overflow:auto;scrollbar-width:none}.menu::-webkit-scrollbar{display:none}#pick.menu .on{font-weight:600}.menu .on::after{content:"";margin:-3px 2px 0 auto;width:5px;height:10px;border:solid var(--ink);border-width:0 2.2px 2.2px 0;rotate:42deg}
+#pick.menu{display:grid;padding:6px;border-radius:17px;max-height:290px;overflow:auto;scrollbar-width:none}.menu::-webkit-scrollbar{display:none}#pick.menu .on{font-weight:600}.menu button::after{content:"";margin:-3px 2px 0 auto;width:5px;height:10px;border:solid var(--ink);border-width:0 2.2px 2.2px 0;rotate:42deg;visibility:hidden}.menu .on::after{visibility:visible}
 input[type=date],input[type=time]{cursor:pointer}input::-webkit-calendar-picker-indicator{display:none}input::-webkit-datetime-edit-fields-wrapper{padding:0}.picking{background:#fff!important;box-shadow:inset 0 0 0 2px var(--pink)!important}
 #pick{position:fixed;z-index:64;padding:10px;border-radius:20px;background:linear-gradient(#fff9,#fff0),var(--paper);box-shadow:0 18px 42px -6px oklch(.35 .1 var(--h)/.45),0 0 0 1.5px var(--pink);transform-origin:var(--ox,50%) var(--oy,0);animation:pick .3s var(--spring)}@keyframes pick{from{opacity:0;transform:scale(.92) translateY(-6px)}}
 #pick .mo{display:grid;grid-template-columns:repeat(7,31px);gap:2px;text-align:center;justify-content:center}#pick .mo b{font-size:13px;color:var(--soft);line-height:22px}#pick .mo button{height:31px;border-radius:50%;font-weight:500;transition:background .15s,transform .25s var(--spring)}#pick .mo button:hover:enabled{background:var(--tint);transform:scale(1.08)}#pick .mo button:disabled{opacity:.3;cursor:default}#pick .mo .td{box-shadow:inset 0 0 0 1.5px var(--deep)}
@@ -235,6 +237,9 @@ input[type=range]{accent-color:var(--deep);width:150px}
 @container(max-width:640px){.shelf{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:8px;border:0}.vase{flex-direction:column;align-items:center;text-align:center}.vase span{padding:0}.vase .bq{height:88px;flex:none}}
 @container(max-width:560px){.cal{gap:3px}.cd{padding:3px}.cal:not(.wk) .chip{padding:0 3px}.cal.wk{height:auto;grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:auto}.wk .dn{display:none}}
 @media(max-width:700px){#top{grid-template-columns:auto 1fr;height:112px;padding:0 14px;align-content:center;gap:4px}#top h1{font-size:30px}#tabs{order:2;grid-column:1/-1;justify-self:center}#scroll{inset:112px 0 0;padding:16px 14px 30px}#look{top:62px;right:16px}}
+/* Safari before 27 cuts every line height down to a whole pixel, so these are a little higher to land on the right one. */
+@supports(hanging-punctuation:first) and (not (appearance:base-select)){body{line-height:1.4}h1,h2{line-height:1.22}h1,#fw h2{line-height:1}.w h2{line-height:1.35}[data-w=date] h2{line-height:1.2}.pg h2{line-height:1.31}
+.soon .row,[data-w=tests] .item,[data-w=routine] li,.wkr button,.cd>b,[data-w=check] label{line-height:1.25}.mon b{line-height:1.2}#say{line-height:1.42}}
 </style><script src="old.js"></script></head>
 <body class="twinkle">
 <div id="bg"><i></i></div>

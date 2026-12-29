@@ -361,7 +361,7 @@ function unpick(back) { if (!pick) return; const { el, box } = pick; pick = null
 function picker(el) {
   if (pick?.el === el) return; unpick(); const date = el.type === 'date', menu = el.matches('select'), box = make('div', { id: 'pick', role: 'dialog', ariaLabel: menu ? 'Pick one' : date ? 'Pick a date' : 'Pick a time' }); if (menu) { box.className = 'menu'; box.style.minWidth = el.offsetWidth + 'px'; }
   pick = { el, box, m: date ? (el.value || el.min || today()).slice(0, 8) + '01' : null }; el.classList.add('picking'); document.body.append(box); fillPick();
-  const r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, far = menu ? 5 : 7, below = r.bottom + far + h < innerHeight - 6, x = clamp(menu ? r.left : r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8);
+  const r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, far = menu ? 5 : 7, below = r.bottom + far + h < innerHeight - 6, x = clamp(menu ? (r.left + w > innerWidth ? r.right - w : r.left) : r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8);
   box.style.left = x + 'px'; box.style.top = Math.max(8, below ? r.bottom + far : r.top - h - far) + 'px'; box.style.setProperty('--ox', r.left + r.width / 2 - x + 'px'); box.style.setProperty('--oy', below ? '0' : '100%');
 }
 function fillPick() {
