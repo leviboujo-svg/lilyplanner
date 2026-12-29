@@ -21,4 +21,4 @@ After building and signing the Mac app, this packs it into one installer file. I
 python3 mac-installer.py "out/Lily Planner-darwin-arm64" out/Lily-Planner-Mac.pkg 1.0.2
 ```
 
-Finished installers are on the [Releases](https://github.com/leviboujo-svg/lilyplanner/releases/latest) page.
+Finished installers are on the [Releases](https://github.com/leviboujo-svg/lilyplanner/releases) page.
