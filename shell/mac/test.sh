@@ -14,8 +14,14 @@ quit() { pkill -x "Lily Planner"; gone; sleep .5; }
 start() { printf '%s' "$2" > "$T/$1.js"; rm -f "$D/test.json"; LILY_DATA="$D" LILY_TEST="$T/$1.js" "$BIN" >"$OUT/$1.log" 2>&1 & }
 finish() { for _ in $(seq 160); do [ -s "$D/test.json" ] && break; sleep .25; done; R=$(cat "$D/test.json" 2>/dev/null || echo '"no answer"'); echo "      $1: $R"; cp "$D/test.png" "$OUT/$1.png" 2>/dev/null; gone || quit; }
 run() { start "$1" "$2"; finish "$1"; }
-is() { python3 -c 'import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if eval(sys.argv[2]) else 1)' "$R" "$1"; }
-mem() { ps -axo pid=,comm= | grep -E "$1" | awk '{print $1}' | while read -r p; do sudo footprint -p "$p" 2>/dev/null | awk '/Footprint:/{for(i=1;i<=NF;i++)if($i=="Footprint:"){v=$(i+1);u=$(i+2);print (u=="KB"?v/1024:u=="GB"?v*1024:v)}}'; done | awk '{s+=$1;n++}END{printf "%.0f MB in %d processes\n",s,n}'; }
+is() { python3 -c 'import json,sys; r=json.loads(sys.argv[1]); sys.exit(0 if eval(sys.argv[2]) else 1)' "$R" "$1" 2>/dev/null; }
+crashes() { sleep 5; for f in "$HOME"/Library/Logs/DiagnosticReports/*ily*lanner*.ips; do [ -e "$f" ] || return 1; cp "$f" "$OUT/"; python3 - "$f" <<'P'
+import json, sys
+j = json.loads(open(sys.argv[1]).read().split('\n', 1)[1]); im = j['usedImages']; print('      crash:', j.get('exception'), j.get('asi'), j.get('lastExceptionBacktrace') and 'exception')
+for x in (j.get('lastExceptionBacktrace') or j['threads'][j['faultingThread']]['frames'])[:14]: print('       ', im[x['imageIndex']].get('name'), x.get('symbol'), x.get('imageOffset'))
+P
+return 0; done; }
+mem() { ps -axo pid=,comm= | grep -E "$1" | awk '{print $1}' | while read -r p; do sudo perl -e "alarm 20; exec @ARGV" footprint -p "$p" 2>/dev/null | awk '/Footprint:/{for(i=1;i<=NF;i++)if($i=="Footprint:"){v=$(i+1);u=$(i+2);print (u=="KB"?v/1024:u=="GB"?v*1024:v)}}'; done | awk '{s+=$1;n++}END{printf "%.0f MB in %d processes\n",s,n}'; }
 speed() { local a b; a=$(python3 -c 'import time;print(time.time())'); open -a "$APP"; "$T/hand" wait 30 >/dev/null; b=$(python3 -c 'import time;print(time.time())'); python3 -c "print('%.2f s' % ($b-$a))"; }
 
 swiftc -o "$T/hand" "$HERE/test-hand.swift" || exit 1
@@ -53,6 +59,7 @@ S.testMark = "one"; save(); await Pics.put("vtest", "data:image/png;base64,AAAA"
 return { url: location.href, title: document.title, mac: document.body.classList.contains("mac"), widgets: document.querySelectorAll("[data-w]").length, fonts: [...document.fonts].filter(f => f.status === "loaded").map(f => f.family), secure: isSecureContext, vis: document.visibilityState, size: [innerWidth, innerHeight],
   claude: Object.keys(claude), names: Object.getOwnPropertyNames(claude), nul: await claude.use("x"), dl: Object.keys(dl), d: Object.keys(d).sort(), sub: [Object.keys(d.app), Object.keys(d.app.dock), Object.keys(d.os), Object.keys(d.window), Object.keys(d.permissions), Object.keys(d.notification)], platform: await d.os.platform(), perm: await d.permissions.request(), badge: await d.app.dock.setBadge("3"), opt: String(await d.window.setOptions({})), icon: String(await d.app.dock.setIcon("x")),
   types: Object.fromEntries(await Promise.all(["index.html", "app.js", "fonts/anton-latin-400-normal.woff2"].map(async f => { const r = await get("/" + f); return [f, r[1]]; }))), old, block, audio: ac.state, popup: w === null, persist: await navigator.storage.persist(), persisted: await navigator.storage.persisted(), quota: (await navigator.storage.estimate()).quota };'
+[ "$R" = '"no answer"' ] && { no "page answered"; crashes; exit 1; }
 check "page loaded" is 'r["url"]=="planner://lily/index.html" and r["title"]=="Lily Planner" and r["mac"] and r["widgets"]>3 and len(r["fonts"])>=2 and r["secure"]'
 check "window.claude shape" is 'r["claude"]==["use"]==r["names"] and r["nul"] is None and r["dl"]==["save"] and r["d"]==["app","notification","os","permissions","window"] and r["sub"]==[["dock"],["setIcon","setBadge"],["platform"],["setOptions"],["request"],["show"]] and r["platform"]=="darwin" and r["perm"]=={"notifications":"granted"} and r["badge"] is True and r["opt"]==r["icon"]=="undefined"'
 check "file types" is 'r["types"]=={"index.html":"text/html; charset=utf-8","app.js":"text/javascript; charset=utf-8","fonts/anton-latin-400-normal.woff2":"font/woff2"}'
@@ -100,5 +107,5 @@ sleep 10; echo "      memory: $(mem 'Lily Planner|WebKit.*(WebContent|GPU|Networ
 [ -d "$REAL" ] && check "real Electron folder untouched" test "$real" = "$(sum "$REAL")"
 check "plans saved outside the app" test -n "$(find "$HOME/Library/WebKit/com.lilyplanner.app" -name 'localstorage.sqlite3')"
 find "$HOME/Library/WebKit/com.lilyplanner.app" -type f | sed "s|$HOME/||"
-ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i lily && no "it crashed"
+crashes && no "it crashed"
 rm -rf "$T"; [ $bad = 0 ] && echo "ALL PASSED" || echo "SOMETHING FAILED"; exit $bad

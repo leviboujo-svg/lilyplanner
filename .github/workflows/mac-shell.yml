@@ -10,7 +10,7 @@ jobs:
   mac:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 15
     env: { ELECTRON_SKIP_BINARY_DOWNLOAD: 1 }
     steps:
       - uses: actions/checkout@v4
