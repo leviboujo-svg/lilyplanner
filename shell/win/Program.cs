@@ -19,9 +19,8 @@ using Windows.UI.Notifications;
 
 class Planner : Form {
   const string Id = "com.lilyplanner.app", Origin = "planner://lily/", Runtime = "https://developer.microsoft.com/microsoft-edge/webview2/consumer";
-  // The three in the middle keep timers and the study chime running while the window is minimised or covered. Without a sandbox around the
-  // graphics process the planner opens a quarter of a second sooner. It only ever draws the planner's own page, which stays sandboxed.
-  const string Flags = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-gpu-sandbox";
+  // The three in the middle keep timers and the study chime running while the window is minimised or covered.
+  const string Flags = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
   static readonly string Test = Environment.GetEnvironmentVariable("LILY_DATA");
   static readonly string Data = string.IsNullOrEmpty(Test) ? Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData), "Lily Planner") : Path.GetFullPath(Test);
   // Plans from the Electron version, only ever read. A test run (LILY_DATA) never falls back to the real ones.
