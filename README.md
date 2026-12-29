@@ -1,6 +1,6 @@
 # Lily Planner
 
-A 2027 planner for Mac and Windows. The current version is **1.0.2**.
+A 2027 planner for Mac and Windows. The current version is **1.1.0**.
 
 ## Download
 
@@ -10,25 +10,17 @@ A 2027 planner for Mac and Windows. The current version is **1.0.2**.
 
 ## Building
 
-The easiest way is `gh workflow run build.yml`: GitHub builds both installers and tries the Mac one on a real Mac. To build by hand:
+`planner/` is the planner itself, in plain HTML, CSS and JavaScript. Mac and Windows show the same files in a small window of their own (`shell/mac`, `shell/win`), using the engine already built into the system. There is no Electron.
 
-`planner/` is the planner itself. Windows and Mac are both built from it, so one change updates both.
+- `npm install`, then `npm start` builds the app for this computer and opens it with test data.
+- `npm run build` only builds it. The Mac app needs a Mac with Xcode's command line tools. The Windows app needs nothing extra.
+- Windows installer: `makensis -DVER=1.1.0 installer.nsi` (NSIS 3), after building.
+- `gh workflow run build.yml` does all of it on GitHub and tries both installers on real computers.
 
-1. Raise `version` in `package.json` and `package-lock.json`.
-2. `npm install`, then `npm run build`. The app lands in `out/`. `npm start` opens the planner without building.
-3. Windows installer: `makensis -DVER=1.0.2 installer.nsi` (NSIS 3).
-4. Mac: build on Mac or Linux and sign with `rcodesign sign` or `codesign --force --deep -s -`.
+To release a new version, raise `version` in `package.json` and `package-lock.json` first.
 
-Saved data lives outside the app, so installing a newer version keeps it. Do not change the `planner://lily` address in `shell/main.js` or the `Lily Planner` name: both decide where that data is found.
+Saved plans live outside the app, so installing a newer version keeps them. Plans from version 1.0.2 and earlier are copied over the first time the new version opens, and the old copy is left alone. Do not change the `planner://lily` address, the `com.lilyplanner.app` id or the `Lily Planner` name: they decide where plans are found.
 
 ## Mini coach
 
 The coach uses no AI and no internet. `planner/coach.js` holds ready-written answers, picked by the words in the question and filled in from the planner. To teach it something new, add a line to `TOPICS`.
-
-## Mac installer
-
-After building and signing the Mac app, this packs it into one installer file. It works on Linux or Mac and needs only Python:
-
-```
-python3 mac-installer.py "out/Lily Planner-darwin-arm64" out/Lily-Planner-Mac.pkg 1.0.2
-```
