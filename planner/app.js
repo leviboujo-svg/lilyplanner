@@ -382,6 +382,38 @@ function picked(p) {
 }
 listen('pointerdown', e => { if (pick && !e.target.closest('#pick') && e.target !== pick.el) unpick(); }, true);
 listen('click', e => { const p = e.target.closest('#pick [data-p]'); if (p) { e.stopPropagation(); return picked(p.dataset.p); } if (e.target.closest('#pick')) return e.stopPropagation(); const i = e.target.closest('input[type=date],input[type=time]'); if (i && !arranging) { e.preventDefault(); picker(i); } }, true);   // preventDefault keeps Safari's own calendar shut
+// Safari fills an empty date field with today in grey, and starts typing at whichever part was clicked. So there the planner draws the field (index.html shows --ymd) and takes the typing, like the Windows app does.
+if (CSS.supports('hanging-punctuation', 'first')) {
+  const PART = { month: ['mm', 2, 12], day: ['dd', 2, 31], year: ['yyyy', 4, 9999] }, pen = make('canvas', { width: 360, height: 51 }).getContext('2d'); pen.scale(3, 3);
+  const parts = new Intl.DateTimeFormat(navigator.language + '-u-ca-gregory-nu-latn', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(), order = parts.map(p => p.type).filter(t => PART[t]);
+  const show = async (el, s = {}) => {
+    let x = 0; s.spots = []; pen.font = '14px Figtree'; pen.clearRect(0, 0, 120, 17);
+    for (const { type, value } of parts) { const P = PART[type], t = !P ? value : s[type] ? s[type].padStart(P[1], '0') : P[0], w = pen.measureText(t).width + (P ? 2 : 0); pen.fillText(t, x + (P ? 1 : 0), 13); if (P) s.spots.push([x, w]); x += w; }
+    const url = pen.canvas.toDataURL(), n = s.n = (s.n || 0) + 1, [hx, hw] = s.spots[s.at || 0]; await Object.assign(new Image(), { src: url }).decode().catch(() => { });   // decoded first, so it never blinks
+    if (n === s.n) { el.style.setProperty('--ymd', `url(${url})`); el.style.setProperty('--hx', hx + 'px'); el.style.setProperty('--hw', hw + 'px'); if (el.matches('input')) el.classList.add('own'); }
+  };
+  const read = el => { if (el.ymd?.v !== el.value) { const [year = '', month = '', day = ''] = el.value.split('-').map(v => v && String(+v)); el.ymd = { n: el.ymd?.n, at: el.ymd?.at || 0, fresh: true, v: el.value, year, month, day }; } return el.ymd; };
+  const field = e => e.target.matches?.('input[type=date]') && e.target;
+  const home = {}; document.fonts.load('14px Figtree').then(() => show(document.documentElement, home));
+  listen('pointerdown', e => { const el = field(e); if (!el) return; const s = read(el), x = e.clientX - el.getBoundingClientRect().left - 9; s.at = Math.max(0, (s.spots || home.spots || []).findIndex(p => x >= p[0] && x < p[0] + p[1])); s.fresh = s.down = true; show(el, s); }, true);
+  listen('focusin', e => { const el = field(e); if (!el) return; if (el.ymd?.busy) return; const s = read(el); if (!s.down) s.at = 0; s.fresh = true; show(el, s); });
+  listen('focusout', e => { const el = field(e); if (el?.ymd) el.ymd.down = false; });
+  listen('input', e => { const el = field(e); if (el) show(el, read(el)); });
+  listen('keydown', e => {
+    const el = field(e); if (!el || e.metaKey || e.ctrlKey || e.altKey) return;
+    const s = read(el), k = order[s.at], [, len, max] = PART[k], go = n => { s.at = clamp(n, 0, 2); s.fresh = true; }, up = { ArrowUp: 1, ArrowDown: -1 }[e.key], side = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (/^\d$/.test(e.key)) { let t = ((s.fresh ? '' : s[k]) + e.key).slice(-len); if (+t > max) t = e.key; const full = t.length >= len || t * 10 > max; s.fresh = false; s[k] = full && len === 2 ? String(clamp(+t, 1, max)) : t; if (full && s.at < 2) go(s.at + 1); }
+    else if (side) go(s.at + side);
+    else if (up) { s[k] = String(s[k] ? (s[k] - 1 + up + max) % max + 1 : k === 'year' ? day(today()).getFullYear() : up > 0 ? 1 : max); s.fresh = true; }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { s[k] = ''; s.fresh = true; }
+    else if (/^[/.,-]$/.test(e.key)) { if (!s.fresh) go(s.at + 1); }
+    else if (e.key === 'Tab') { const n = s.at + (e.shiftKey ? -1 : 1); if (n >= 0 && n < 3) go(n); else { const L = [...el.form?.elements || []].filter(i => !i.disabled), to = L[L.indexOf(el) + (e.shiftKey ? -1 : 1)]; if (!to) return; e.preventDefault(); return to.focus(); } }
+    else return;
+    e.preventDefault(); s.busy = true; el.value = s.year && s.month && s.day ? `${s.year.padStart(4, '0')}-${pad(s.month)}-${pad(s.day)}` : ''; s.v = el.value; s.busy = false; show(el, s);
+  }, true);
+  // with "always show scroll bars" Safari's is wide and nearly black. Only then, because a styled one never hides
+  new ResizeObserver(() => { const l = $('#look'); if (l.offsetWidth - l.clientWidth > 4) l.classList.add('oldbar'); }).observe($('#look'));
+}
 // Safari before 27 cannot style the list under a select, so there it gets one of ours.
 if (!CSS.supports('appearance', 'base-select')) {
   listen('mousedown', e => { const i = e.target.closest('select'); if (!i || e.button) return; e.preventDefault(); if (arranging) return; if (pick?.el === i) return unpick(true); picker(i); i.focus({ preventScroll: true }); }, true);
