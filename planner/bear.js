@@ -2,7 +2,7 @@
 const Bear = (() => {
   const W = 78, H = 84, EDGE = W / 2 + 4, SPEED = 58, rand = (a, b) => a + Math.random() * (b - a), inside = v => clamp(v, EDGE, innerWidth - EDGE);
   let el, inner, bub, on = false, token = 0, x = 160, y = 0, lift = 0, free = false, perch = null, hushAt = 0, lastSaid = 0, bag = {}, held = null, busy = false, raf = 0;
-  let trip = null, slide = null, nap = 0, moving = 0, seen = '';   // Safari only, see below
+  let trip = null, slide = [], nap = 0, moving = 0, seen = '';   // Safari only, see below
   const safari = CSS.supports('font', '-apple-system-body');
 
   const ART = `<svg viewBox="0 0 120 130" aria-hidden="true"><defs>
@@ -46,20 +46,20 @@ const Bear = (() => {
   /* ---- moving parts ---- */
   const tween = (ms, f) => new Promise(ok => { const id = token; moving++; if (safari) wake(); glide(ms, k => { if (id !== token) return moving--, ok(false), false; f(k); if (k === 1) { moving--; ok(true); } }); });
   const nothing = ms => new Promise(ok => { const id = token; setTimeout(() => ok(id === token), ms); });
-  const squash = (ms, by) => tween(ms, k => { const s = Math.sin(k * Math.PI) * by; inner.style.transform = `scale(${1 + s},${1 - s})`; });
+  // the same for moves known from start to end, drawn in n steps (one for a straight line)
+  const plan = (ms, f, n = Math.ceil(ms / 16.7)) => { if (!safari) return tween(ms, f); trip = { f, ms, n, at: performance.now() }; wake(); return nothing(ms).then(ok => { if (ok) { here(); trip = null; wake(); } return ok; }); };
+  const squash = (ms, by) => plan(ms, k => { const s = Math.sin(k * Math.PI) * by; inner.style.transform = `scale(${1 + s},${1 - s})`; });
   const ride = () => { const off = perch ? perch.dx - x : 0; return to => { x = to; if (perch) perch.dx = x + off; }; };   // on a widget, he moves along it
   const wait = ms => safari ? nothing(ms) : tween(ms, () => { }), pose = (...c) => { el.className = c.join(' '); }, ground = () => innerHeight - 6;
   function calm() { here(); trip = null; inner.style.transform = inner.style.transformOrigin = ''; lift = 0; free = false; el.classList.remove('back'); pose(); }
   async function walk(to, run) {
     const from = x, d = to - from; if (Math.abs(d) < 8) return true; pose('walk', run ? 'run' : '', d > 0 ? 'east' : 'west');
-    const go = ride(), ms = Math.abs(d) / (run ? 150 : SPEED) * 1000; let ok;
-    if (safari) { trip = { from, d, ms, go, at: performance.now() }; wake(); ok = await nothing(ms); if (ok) { here(); trip = null; wake(); } } else ok = await tween(ms, k => go(from + d * k));
-    if (ok) pose(); return ok;
+    const go = ride(), ok = await plan(Math.abs(d) / (run ? 150 : SPEED) * 1000, k => go(from + d * k), 1); if (ok) pose(); return ok;
   }
   async function hop(n = 1, high = 34) {
     for (let i = 0; i < n; i++) {
-      if (!await tween(130, k => { inner.style.transform = `scale(${1 + .1 * k},${1 - .14 * k})`; })) return false; pose('air');
-      if (!await tween(430, k => { lift = 4 * high * k * (1 - k); const s = Math.sin(k * Math.PI) * .07; inner.style.transform = `scale(${1 - s},${1 + s})`; })) return false; pose();
+      if (!await plan(130, k => { inner.style.transform = `scale(${1 + .1 * k},${1 - .14 * k})`; })) return false; pose('air');
+      if (!await plan(430, k => { lift = 4 * high * k * (1 - k); const s = Math.sin(k * Math.PI) * .07; inner.style.transform = `scale(${1 - s},${1 + s})`; })) return false; pose();
       if (!await squash(190, .11)) return false;
     } return true;
   }
@@ -82,10 +82,10 @@ const Bear = (() => {
 
   async function roll(to) {                               // tumbles along like a ball
     const from = x, d = to - from, turns = Math.max(1, Math.round(Math.abs(d) / 170)), go = ride(); pose('ball', d > 0 ? 'east' : 'west'); inner.style.transformOrigin = '50% 58%';
-    const ok = await tween(turns * 720, k => { go(from + d * k); inner.style.transform = `rotate(${Math.sign(d || 1) * 360 * turns * k}deg) scale(.86)`; lift = Math.abs(Math.sin(k * turns * Math.PI)) * 7 - 5; }); if (!ok) return false;
+    const ok = await plan(turns * 720, k => { go(from + d * k); inner.style.transform = `rotate(${Math.sign(d || 1) * 360 * turns * k}deg) scale(.86)`; lift = Math.abs(Math.sin(k * turns * Math.PI)) * 7 - 5; }); if (!ok) return false;
     inner.style.transform = inner.style.transformOrigin = ''; lift = 0; pose(); return true;
   }
-  async function dance() { pose('dance'); const ok = await tween(3000, k => { lift = Math.abs(Math.sin(k * Math.PI * 7)) * 9; }); if (ok) { lift = 0; pose(); hearts(3); } return ok; }
+  async function dance() { pose('dance'); const ok = await plan(3000, k => { lift = Math.abs(Math.sin(k * Math.PI * 7)) * 9; }); if (ok) { lift = 0; pose(); hearts(3); } return ok; }
   async function show(name, ms) { pose(name); const ok = await wait(ms); if (ok) pose(); return ok; }
 
   /* ---- deciding what to do: something, always ---- */
@@ -115,13 +115,17 @@ const Bear = (() => {
   const last = {}, put = (k, v) => { if (last[k] !== v) el.style.setProperty(k, last[k] = v); };   // writing a value again costs a new look at all his parts, even when it is the same
   const wake = () => { if (on && !raf) raf = requestAnimationFrame(frame); };
   addEventListener('resize', wake);
-  // Drawing every frame from here keeps the whole of Safari's engine busy, so there a walk is handed to the screen as one animation. frame() only runs all
-  // the time while something else moves him (a hop, a hand, a widget, his words); otherwise it just looks in twice a second.
-  const here = () => { if (trip) trip.go(trip.from + trip.d * clamp((performance.now() - trip.at) / trip.ms, 0, 1)); }, spot = at => `translate(${at - W / 2}px,${y - lift - H}px)`;
+  // Drawing every frame from here keeps the whole of Safari's engine busy, so there a planned move is handed to the screen as one animation. frame() only
+  // runs all the time while something else moves him (a leap, a hand, a widget, his words); otherwise it just looks in twice a second.
+  const at = () => trip ? clamp((performance.now() - trip.at) / trip.ms, 0, 1) : 0, here = () => { if (trip) trip.f(at()); }, spot = () => `translate(${x - W / 2}px,${y - lift - H}px)`;
   function drawn() {                                    // Safari only: true if nothing has to be drawn from here for now
     const r = perch?.el.getBoundingClientRect(), now = [y, r?.left, innerWidth].join(), steady = now === seen && !moving && !held && !free && !bub.classList.contains('up'); seen = now;
-    if (slide && !(steady && slide.trip === trip)) { slide.cancel(); slide = null; }
-    if (steady && trip && !slide) { slide = el.animate([{ transform: spot(trip.from) }, { transform: spot(trip.from + trip.d) }], { duration: trip.ms, fill: 'forwards' }); slide.startTime = trip.at; slide.trip = trip; }
+    if (!steady || slide.trip !== trip) { slide.forEach(a => a.cancel()); slide = []; }
+    if (steady && trip && !slide.length) {
+      const him = [], body = [], shade = [], { n, ms: duration, at: startTime } = trip;
+      for (let i = 0; i <= n; i++) { trip.f(i / n); him.push({ transform: spot() }); body.push({ transform: inner.style.transform || 'none' }); shade.push({ transform: `translateY(${lift}px) scale(${1 - lift / 90})`, opacity: 1 - lift / 90 }); }
+      here(); slide = [[el, him], ...n > 1 ? [[inner, body], [el.firstChild, shade]] : []].map(([e, k]) => Object.assign(e.animate(k, { duration, fill: 'forwards' }), { startTime })); slide.trip = trip;
+    }
     return steady;
   }
   function frame() {
@@ -130,7 +134,7 @@ const Bear = (() => {
       if (perch) { const r = perch.el.isConnected && perch.el.getBoundingClientRect(); if (!r || r.top < 70 || r.top > innerHeight - 20) { act(() => leap(inside(x), null)); perch = null; free = true; } else { perch.dx = clamp(perch.dx, 30, r.width - 30); x = r.left + perch.dx; y = r.top + 5; } }
       else { y = ground(); x = inside(x); }
     }
-    const rest = safari && drawn(); if (!slide) put('transform', spot(x)); put('--sh', free || held ? 0 : 1 - lift / 90); put('--ly', lift + 'px');
+    const rest = safari && drawn(); if (!slide.length) { put('transform', spot()); put('--sh', free || held ? 0 : 1 - lift / 90); put('--ly', lift + 'px'); }
     if (bub.classList.contains('up')) { if (performance.now() > hushAt) bub.classList.remove('up'); const w = bub.offsetWidth, h = bub.offsetHeight, bx = clamp(x - w / 2, 10, innerWidth - w - 10); bub.style.transform = `translate(${bx}px,${Math.max(8, y - lift - H - h - 8)}px)`; bub.style.setProperty('--tip', clamp(x - bx, 22, w - 22) + 'px'); }
     raf = 0; if (busy || held || free || perch || !Scene.still() || bub.classList.contains('up')) rest ? nap = setTimeout(wake, 500) : wake();   // with animations off he stands still, and there is nothing to draw
   }
