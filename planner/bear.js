@@ -45,7 +45,7 @@ const Bear = (() => {
 
   /* ---- moving parts ---- */
   const tween = (ms, f) => new Promise(ok => { const id = token; moving++; if (safari) wake(); glide(ms, k => { if (id !== token) return moving--, ok(false), false; f(k); if (k === 1) { moving--; ok(true); } }); });
-  const nothing = ms => new Promise(ok => { const id = token; setTimeout(() => ok(id === token), ms); });
+  const nothing = ms => new Promise(ok => { const id = token, go = () => document.hidden ? addEventListener('visibilitychange', go, { once: true }) : ok(id === token); setTimeout(go, ms); });   // starts nothing new while nobody can see him
   // the same for moves known from start to end, drawn in n steps (one for a straight line)
   const plan = (ms, f, n = Math.ceil(ms / 16.7)) => { if (!safari) return tween(ms, f); const id = token; trip = { f, ms, n, at: performance.now() }; wake(); return nothing(ms).then(ok => { if (ok) { here(); trip = null; cancelAnimationFrame(raf); frame(); } return ok && id === token; }); };
   const squash = (ms, by) => plan(ms, k => { const s = Math.sin(k * Math.PI) * by; inner.style.transform = `scale(${1 + s},${1 - s})`; });

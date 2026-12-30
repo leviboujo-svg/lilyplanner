@@ -2,6 +2,7 @@
 # Measures the processor time the open planner uses while nobody touches it, on a Mac. It opens the app on made-up data, never real plans, and closes it again.
 # usage: ROUNDS=3 SECS=30 shell/mac/idle.sh "all nobear nolights neither covered minimised" <Lily Planner.app> [other Lily Planner.app ...]
 #   With more than one app they take turns, so before and after are measured under the same conditions. Other scenes: put a page script in a file and give its name.
+#   SAMPLE=1 also saves what the page was busy with, and SHOTS=1 a picture of the screen, in out/idle.
 # Each line: percent of one processor for the app, page, graphics and WindowServer, then frames and 0.1 s timers per second, counted afterwards (0 frames: nothing is drawn).
 set -uo pipefail
 SCENES=$1; shift; ROUNDS=${ROUNDS:-3}; SECS=${SECS:-30}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; OUT="$PWD/out/idle"; mkdir -p "$OUT"; : > "$OUT/all.txt"

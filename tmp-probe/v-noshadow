@@ -1,0 +1,1 @@
+S.look.lights='off'; const z=document.createElement('style'); z.textContent=`.bod{filter:none!important}`; document.head.append(z);

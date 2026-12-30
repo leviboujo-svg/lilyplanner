@@ -1,0 +1,1 @@
+S.look.lights='off'; const z=document.createElement('style'); z.textContent=`.bod .open{animation:none!important}`; document.head.append(z);
