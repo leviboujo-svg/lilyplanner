@@ -13,10 +13,12 @@ jobs:
       - run: npm ci --include=dev
       - run: |
           node build.js && mkdir -p apps && mv "out/mac/Lily Planner.app" apps/new.app
-          git checkout -q 1d5103c -- shell/mac/main.swift && node build.js && mv "out/mac/Lily Planner.app" apps/plain.app
+          cp tmp-probe/bearB.js planner/bear.js && sed -i '' 's|^/\* Teddy \*/|#teddy[data-away] *{animation:none!important}|' planner/index.html && grep -c data-away planner/index.html
+          node build.js && mv "out/mac/Lily Planner.app" apps/away.app
           rm -rf planner && git checkout -q 1d5103c -- planner && node build.js && mv "out/mac/Lily Planner.app" apps/old.app
       - run: bash tmp-probe/uncover.sh
-      - run: COVER=1 SECS=12 ROUNDS=3 bash shell/mac/idle.sh "all nobear nolights neither" apps/old.app apps/plain.app apps/new.app
+      - run: COVER=1 SECS=12 ROUNDS=3 bash shell/mac/idle.sh "all nolights" apps/new.app apps/away.app
+      - run: ROUNDS=3 bash shell/mac/idle.sh "all nolights nobear" apps/old.app apps/new.app
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: idle, path: out/idle }

@@ -125,8 +125,9 @@ const Bear = (() => {
     if (steady && trip && !slide.length) {
       const him = [], body = [], shade = [], { n, ms: duration, at: startTime } = trip;
       for (let i = 0; i <= n; i++) { trip.f(i / n); him.push({ transform: spot() }); body.push({ transform: inner.style.transform || 'none' }); shade.push({ transform: `translateY(${lift}px) scale(${1 - lift / 90})`, opacity: 1 - lift / 90 }); }
-      here(); slide = [[el, him], ...n > 1 ? [[el.firstChild, shade]] : [], ...body.some(b => b.transform !== 'none') ? [[inner, body]] : []].map(([e, k]) => Object.assign(e.animate(k, { duration, fill: 'forwards' }), { startTime })); slide.trip = trip;
+      slide = [[el, him], ...n > 1 ? [[el.firstChild, shade]] : [], ...body.some(b => b.transform !== 'none') ? [[inner, body]] : []].map(([e, k]) => Object.assign(e.animate(k, duration), { startTime })); slide.trip = trip;
     }
+    if (slide.length) trip.f(1);   // underneath he already stands where the animation will leave him
     return steady;
   }
   function frame() {
@@ -135,7 +136,7 @@ const Bear = (() => {
       if (perch) { const r = perch.el.isConnected && perch.el.getBoundingClientRect(); if (!r || r.top < 70 || r.top > innerHeight - 20) { act(() => leap(inside(x), null)); perch = null; free = true; } else { perch.dx = clamp(perch.dx, 30, r.width - 30); x = r.left + perch.dx; y = r.top + 5; } }
       else { y = ground(); x = inside(x); }
     }
-    const rest = safari && drawn(); if (!slide.length) { put('transform', spot()); put('--sh', free || held ? 0 : 1 - lift / 90); put('--ly', lift + 'px'); }
+    const rest = safari && drawn(); put('transform', spot()); put('--sh', free || held ? 0 : 1 - lift / 90); put('--ly', lift + 'px');
     if (bub.classList.contains('up')) { if (performance.now() > hushAt) bub.classList.remove('up'); const w = bub.offsetWidth, h = bub.offsetHeight, bx = clamp(x - w / 2, 10, innerWidth - w - 10); bub.style.transform = `translate(${bx}px,${Math.max(8, y - lift - H - h - 8)}px)`; bub.style.setProperty('--tip', clamp(x - bx, 22, w - 22) + 'px'); }
     raf = 0; if (busy || held || free || perch || !Scene.still() || bub.classList.contains('up')) rest ? nap = setTimeout(wake, 500) : wake();   // with animations off he stands still, and there is nothing to draw
   }
