@@ -114,7 +114,7 @@ final class Window: NSWindow { override func noResponder(for selector: Selector)
     func windowDidBecomeKey(_: Notification) { lights() }
     /// Behind other windows nobody sees the bear and the lights, but macOS would go on animating them. Hold them still there; the page and its timers go on.
     func windowDidChangeOcclusionState(_: Notification) {
-        let seen = win.occlusionState.contains(.visible); web.layer?.speed = seen ? 1 : 0; web.layer?.timeOffset = seen ? 0 : CACurrentMediaTime()
+        web.layer?.isHidden = !win.occlusionState.contains(.visible)
     }
     func front() { win.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }

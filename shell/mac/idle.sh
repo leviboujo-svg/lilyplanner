@@ -2,7 +2,7 @@
 # Measures the processor time the open planner uses while nobody touches it, on a Mac. It opens the app on made-up data, never real plans, and closes it again.
 # usage: ROUNDS=3 SECS=30 shell/mac/idle.sh "all nobear nolights neither covered minimised" <Lily Planner.app> [other Lily Planner.app ...]
 #   With more than one app they take turns, so before and after are measured under the same conditions. Other scenes: put a page script in a file and give its name.
-#   SAMPLE=1 also saves what the page was busy with, and SHOTS=1 a picture of the screen, in out/idle.
+#   SAMPLE=1 also saves what the page was busy with, and SHOTS=1 a picture of the screen, in out/idle. COVER=1 covers the window in every scene.
 # Each line: percent of one processor for the app, page, graphics and WindowServer, then frames and 0.1 s timers per second, counted afterwards (0 frames: nothing is drawn).
 set -uo pipefail
 SCENES=$1; shift; ROUNDS=${ROUNDS:-3}; SECS=${SECS:-30}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; OUT="$PWD/out/idle"; mkdir -p "$OUT"; : > "$OUT/all.txt"
@@ -11,7 +11,7 @@ import AppKit
 let a = NSApplication.shared; a.setActivationPolicy(.accessory)
 let w = NSWindow(contentRect: NSScreen.main!.frame, styleMask: .borderless, backing: .buffered, defer: false); w.backgroundColor = .gray; w.isOpaque = true; w.level = .floating; w.orderFrontRegardless(); a.run()
 S
-case " $SCENES " in *" covered "*) swiftc -o "$T/cover" "$T/cover.swift" || exit 1;; esac
+case " $SCENES ${COVER:+covered }" in *" covered "*) swiftc -o "$T/cover" "$T/cover.swift" || exit 1;; esac
 used() { ps -axo time=,pid=,comm= | awk -v p="$1" -v o="${2:-}" '$0 ~ p && (o=="" || index(o, " " $2 " ")) { n=split($1,t,":"); s=0; for(i=1;i<=n;i++) s=s*60+t[i]; all+=s } END { printf "%.2f", all }'; }
 now() { python3 -c 'import time; print(time.time())'; }
 measure() {   # <scene> <app> <name>
@@ -22,7 +22,7 @@ measure() {   # <scene> <app> <name>
   { echo 'let seed=42; Math.random=()=>(seed=seed*16807%2147483647)/2147483647; Bear.set(false);'; echo "$js"; echo "lamps(); const nap=ms=>new Promise(r=>setTimeout(r,ms)); await nap(($SECS+17)*1000); let f=0,k=0; const t=performance.now(); (function go(){f++;requestAnimationFrame(go)})(); const i=setInterval(()=>k++,100); await nap(3000); const s=(performance.now()-t)/1000; return [Math.round(f/s),Math.round(k/s),document.visibilityState];"; } > "$T/s.js"
   LILY_OLD=/var/empty LILY_DATA="$d" LILY_TEST="$T/s.js" "$2/Contents/MacOS/Lily Planner" >"$OUT/app.log" 2>&1 & local app=$!
   for _ in $(seq 120); do [ -e "$d/ready" ] && break; sleep .25; done; sleep 4
-  case $1 in covered) "$T/cover" & cover=$!;; minimised) osascript -e 'tell application "System Events" to set value of attribute "AXMinimized" of window 1 of process "Lily Planner" to true' >/dev/null || echo "could not minimise";; esac
+  case ${COVER:+covered}$1 in covered*) "$T/cover" & cover=$!;; minimised) osascript -e 'tell application "System Events" to set value of attribute "AXMinimized" of window 1 of process "Lily Planner" to true' >/dev/null || echo "could not minimise";; esac
   sleep 9; local P='Lily Planner$' W='WebKit.WebContent' G='WebKit.GPU' S='WindowServer$'
   t0=$(now); a="$(used "$P") $(used $W) $(used $G) $(used "$S")"; [ -n "${SAMPLE:-}" ] && sample com.apple.WebKit.WebContent 8 -file "$OUT/$(basename "$1")-$3-page.txt" >/dev/null 2>&1
   [ -n "${SHOTS:-}" ] && screencapture -x "$OUT/$(basename "$1")-$3.png"
