@@ -1,1 +1,0 @@
-S.look.lights='off'; const z=document.createElement('style'); z.textContent=`#teddy g{animation:none!important;transition:none!important}`; document.head.append(z);

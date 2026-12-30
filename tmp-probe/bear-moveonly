@@ -1,2 +1,0 @@
-S.look.lights='off'; const z=document.createElement('style'); z.textContent=`#teddy svg{filter:none!important}#teddy g,#teddy g *{animation:none!important;transition:none!important}.shade{display:none}`; document.head.append(z);
- const sp=CSSStyleDeclaration.prototype.setProperty; CSSStyleDeclaration.prototype.setProperty=function(k,...a){ if(k!=="--sh"&&k!=="--ly") sp.call(this,k,...a); };

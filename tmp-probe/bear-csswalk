@@ -1,3 +1,0 @@
-S.look.bear=false;
-S.look.lights='off'; const z=document.createElement('style'); z.textContent=`@keyframes zz{to{transform:translateX(900px)}}.zz{position:fixed;left:0;bottom:6px;width:78px;height:84px;z-index:35;background:#a75;border-radius:40px;animation:zz 9s linear infinite alternate}`; document.head.append(z);
-document.body.append(Object.assign(document.createElement("div"),{className:"zz"}));
