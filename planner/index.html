@@ -180,6 +180,8 @@ label.btn{display:inline-grid;place-items:center;cursor:pointer}label.btn input{
 /* Safari only: he comes apart into small drawings (split in bear.js), zoomed so that all the lengths above still fit */
 .bod,.bod div{will-change:transform}.bod>*,.bod div,.bod svg{position:absolute;left:0;top:0;width:120.714px;height:130px;overflow:visible;pointer-events:none}.bod>*{zoom:.646154}.bod>svg,.bod .open,.shade:has(+button .bod){will-change:transform}:where(.bod *){transform-origin:0 0}
 .sit .bod .leg{transform-box:border-box;transform-origin:46.357px 110.4px}.sit .bod .leg.r{transform-origin:74.357px 110.4px}
+/* A change of pose that an animation takes over never ends in Safari and keeps the page drawing, and so does an animation played in reverse (this one is the same both ways) */
+.walk .bod :is(.leg,.arm,.trunk,.tie),.dance .bod :is(.leg,.arm,.trunk,.tie),.sit .bod .leg,.wave .bod .arm.r{transition:opacity .2s!important}.dance .bod :is(.trunk,.tie){animation-direction:normal}
 #says{position:fixed;left:0;top:0;z-index:36;max-width:250px;padding:10px 15px;border-radius:18px;background:oklch(.985 calc(.012*var(--k)) var(--h));box-shadow:0 8px 22px oklch(.35 .09 var(--h)/.32),0 0 0 1.5px var(--pink);font-weight:600;font-size:15px;text-align:center;text-wrap:balance;pointer-events:none;opacity:0;scale:.6;transform-origin:50% 100%;transition:opacity .22s,scale .35s var(--spring)}#says.up{opacity:1;scale:1}
 #says::after{content:"";position:absolute;left:var(--tip,50%);bottom:-6px;width:12px;height:12px;margin-left:-6px;rotate:45deg;background:inherit;box-shadow:1.5px 1.5px 0 var(--pink)}
 .heart{position:fixed;z-index:37;pointer-events:none}.heart svg{display:block;width:100%;fill:currentColor;filter:drop-shadow(0 1px 2px oklch(.5 .14 8/.35))}

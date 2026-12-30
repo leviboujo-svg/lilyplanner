@@ -125,7 +125,7 @@ const Bear = (() => {
     if (steady && trip && !slide.length) {
       const him = [], body = [], shade = [], { n, ms: duration, at: startTime } = trip;
       for (let i = 0; i <= n; i++) { trip.f(i / n); him.push({ transform: spot() }); body.push({ transform: inner.style.transform || 'none' }); shade.push({ transform: `translateY(${lift}px) scale(${1 - lift / 90})`, opacity: 1 - lift / 90 }); }
-      here(); slide = [[el, him], ...n > 1 ? [[inner, body], [el.firstChild, shade]] : []].map(([e, k]) => Object.assign(e.animate(k, { duration, fill: 'forwards' }), { startTime })); slide.trip = trip;
+      here(); slide = [[el, him], ...n > 1 ? [[el.firstChild, shade]] : [], ...body.some(b => b.transform !== 'none') ? [[inner, body]] : []].map(([e, k]) => Object.assign(e.animate(k, { duration, fill: 'forwards' }), { startTime })); slide.trip = trip;
     }
     return steady;
   }
